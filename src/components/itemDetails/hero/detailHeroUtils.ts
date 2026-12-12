@@ -24,8 +24,71 @@ export interface VersionFormatters {
 }
 
 /** Item types rendered with the streamlined hero layout instead of the classic details layout. */
+const HERO_ITEM_TYPES: ReadonlySet<BaseItemKind> = new Set([
+    BaseItemKind.Movie,
+    BaseItemKind.Series,
+    BaseItemKind.Episode
+]);
+
+/** The specials season, which should not be picked by default. */
+const SPECIALS_SEASON_NUMBER = 0;
+
 export function isHeroLayoutItem(item: BaseItemDto | null | undefined): boolean {
-    return item?.Type === BaseItemKind.Movie;
+    return !!item?.Type && HERO_ITEM_TYPES.has(item.Type);
+}
+
+/**
+ * Compact episode position, e.g. "S2:E3" or "S1:E1–2" for a multi-episode file.
+ * Empty when the episode has no number.
+ */
+export function getEpisodeLabel(episode: BaseItemDto): string {
+    if (episode.IndexNumber == null) {
+        return '';
+    }
+
+    let label = `E${episode.IndexNumber}`;
+    if (episode.IndexNumberEnd != null && episode.IndexNumberEnd !== episode.IndexNumber) {
+        label += `–${episode.IndexNumberEnd}`;
+    }
+
+    return episode.ParentIndexNumber == null ? label : `S${episode.ParentIndexNumber}:${label}`;
+}
+
+/** "2008" for a running or single-year show, "2008–2013" for one that ended in a later year. */
+export function getSeriesYears(series: BaseItemDto): string {
+    if (!series.ProductionYear) {
+        return '';
+    }
+
+    const endYear = series.EndDate ? new Date(series.EndDate).getFullYear() : NaN;
+    if (series.Status === 'Ended' && !Number.isNaN(endYear) && endYear > series.ProductionYear) {
+        return `${series.ProductionYear}–${endYear}`;
+    }
+
+    return String(series.ProductionYear);
+}
+
+/**
+ * The season shown first: the one requested (e.g. a season link), else the season of the
+ * episode the user is up to, else the first regular season, else whatever comes first.
+ */
+export function pickDefaultSeasonId(
+    seasons: BaseItemDto[],
+    requestedSeasonId?: string | null,
+    nextUpEpisode?: BaseItemDto | null
+): string | null {
+    const hasSeason = (id: string | null | undefined) => !!id && seasons.some(season => season.Id === id);
+
+    if (hasSeason(requestedSeasonId)) {
+        return requestedSeasonId ?? null;
+    }
+
+    if (hasSeason(nextUpEpisode?.SeasonId)) {
+        return nextUpEpisode?.SeasonId ?? null;
+    }
+
+    const firstRegular = seasons.find(season => season.IndexNumber !== SPECIALS_SEASON_NUMBER);
+    return firstRegular?.Id ?? seasons[0]?.Id ?? null;
 }
 
 export function getHeroGenres(item: BaseItemDto): string[] {

@@ -8,12 +8,19 @@ import datetime from 'scripts/datetime';
 import dom from 'utils/dom';
 import { getItemBackdropImageUrl } from 'utils/jellyfin-apiclient/backdropImage';
 
-import { getHeroGenres, getResumeInfo } from './detailHeroUtils';
+import { getEpisodeLabel, getHeroGenres, getResumeInfo, getSeriesYears } from './detailHeroUtils';
 
 import './detailHero.scss';
 
 const HERO_PAGE_CLASS = 'detailHeroLayout';
 const OVERVIEW_CLAMP_CLASS = 'detailHeroOverviewText-clamped';
+
+/**
+ * What the hero's Play button plays, per page: the item itself for movies and episodes,
+ * the next-up episode for a show (null until it is known, or when there is none).
+ * @type {WeakMap<HTMLElement, {target: Object|null, showEpisodeLabel: boolean}>}
+ */
+const playStates = new WeakMap();
 
 export function isHeroLayout(page) {
     return page.classList.contains(HERO_PAGE_CLASS);
@@ -35,38 +42,65 @@ export function bindDetailHero(page) {
 
 /**
  * @param {HTMLElement} page
- * @param {Object} item
+ * @param {Object} item - A movie, show or episode.
  * @param {Object} apiClient
- * @param {string|null} logoUrl
+ * @param {{logoUrl?: string|null, seriesUrl?: string|null}} [options]
+ *   logoUrl: the item's (or its show's) logo. seriesUrl: where the title links to on an episode.
  */
-export function renderDetailHero(page, item, apiClient, logoUrl) {
+export function renderDetailHero(page, item, apiClient, options = {}) {
     renderHeroBackdrop(page, item, apiClient);
-    renderHeroTitle(page, item, logoUrl);
+    renderHeroTitle(page, item, options.logoUrl, options.seriesUrl);
     renderHeroMeta(page, item);
-    renderHeroProgress(page, item);
     renderHeroOverview(page, item);
 }
 
-export function renderHeroProgress(page, item) {
-    const container = page.querySelector('.detailHeroProgress');
-    const resumeInfo = getResumeInfo(item.UserData?.PlaybackPositionTicks, item.RunTimeTicks);
+/**
+ * Sets what the Play button plays and renders its label, restart button and progress.
+ * @param {HTMLElement} page
+ * @param {Object|null} target - Item to play; null leaves Play on the page item without progress.
+ * @param {{showEpisodeLabel?: boolean}} [options] - Name the episode in the label ("Resume S2:E3").
+ */
+export function setHeroPlayTarget(page, target, options = {}) {
+    playStates.set(page, { target, showEpisodeLabel: !!options.showEpisodeLabel });
+    renderHeroPlayState(page);
+}
 
+export function getHeroPlayTarget(page) {
+    return playStates.get(page)?.target ?? null;
+}
+
+/** Re-renders the play state, e.g. after the target's user data changed. */
+export function renderHeroPlayState(page) {
+    const { target, showEpisodeLabel } = playStates.get(page) ?? { target: null, showEpisodeLabel: false };
+    const episodeLabel = target && showEpisodeLabel ? getEpisodeLabel(target) : '';
+    const resumeInfo = target ? getResumeInfo(target.UserData?.PlaybackPositionTicks, target.RunTimeTicks) : null;
+
+    const playLabel = globalize.translate(resumeInfo ? 'ButtonResume' : 'Play');
+    const playButton = page.querySelector('.detailHeroPlayButton');
+    playButton.title = playLabel;
+    playButton.querySelector('.detailHeroPlayLabel').textContent = episodeLabel ? `${playLabel} ${episodeLabel}` : playLabel;
+
+    // Restart only makes sense when there is a position to restart from.
+    page.querySelector('.detailHero .btnReplay').classList.toggle('hide', !resumeInfo);
+
+    const progress = page.querySelector('.detailHeroProgress');
     if (!resumeInfo) {
-        container.classList.add('hide');
+        progress.classList.add('hide');
         return;
     }
 
-    container.querySelector('.detailHeroProgressFill').style.width = resumeInfo.percent.toFixed(2) + '%';
-    container.querySelector('.detailHeroProgressText').textContent =
-        globalize.translate('TimeRemainingValue', datetime.getDisplayDuration(resumeInfo.remainingTicks));
-    container.classList.remove('hide');
+    const remainingText = globalize.translate('TimeRemainingValue', datetime.getDisplayDuration(resumeInfo.remainingTicks));
+    progress.querySelector('.detailHeroProgressFill').style.width = resumeInfo.percent.toFixed(2) + '%';
+    progress.querySelector('.detailHeroProgressText').textContent = episodeLabel ? `${episodeLabel} · ${remainingText}` : remainingText;
+    progress.classList.remove('hide');
 }
 
 function renderHeroBackdrop(page, item, apiClient) {
     const backdrop = page.querySelector('.detailHeroBackdrop');
-    // Only real backdrops: the generic helper falls back to the portrait poster,
-    // which looks broken stretched across the hero.
-    const url = item.BackdropImageTags?.length ?
+    // Only real backdrops (an episode uses its show's): the generic helper otherwise falls
+    // back to the portrait poster, which looks broken stretched across the hero.
+    const hasBackdrop = !!item.BackdropImageTags?.length || !!item.ParentBackdropImageTags?.length;
+    const url = hasBackdrop ?
         getItemBackdropImageUrl(apiClient, item, { maxWidth: dom.getScreenWidth() }) :
         undefined;
 
@@ -79,14 +113,34 @@ function renderHeroBackdrop(page, item, apiClient) {
     }
 }
 
-function renderHeroTitle(page, item, logoUrl) {
+function renderHeroTitle(page, item, logoUrl, seriesUrl) {
     const logo = page.querySelector('.detailHeroLogo');
     const title = page.querySelector('.detailHeroTitle');
+    const subtitle = page.querySelector('.detailHeroSubtitle');
+    const titleLink = page.querySelector('.detailHeroTitleLink');
+    const isEpisode = item.Type === 'Episode';
+    // An episode is headed by its show; the episode itself goes in the subtitle.
+    const titleText = (isEpisode ? item.SeriesName : item.Name) || item.Name || '';
 
-    title.textContent = item.Name || '';
+    title.textContent = titleText;
+
+    if (seriesUrl) {
+        titleLink.setAttribute('href', seriesUrl);
+    } else {
+        titleLink.removeAttribute('href');
+    }
+
+    if (isEpisode) {
+        const episodeLabel = getEpisodeLabel(item);
+        subtitle.textContent = [episodeLabel, item.Name].filter(Boolean).join(' · ');
+        subtitle.classList.toggle('hide', !subtitle.textContent);
+    } else {
+        subtitle.textContent = '';
+        subtitle.classList.add('hide');
+    }
 
     if (logoUrl) {
-        logo.setAttribute('aria-label', item.Name || '');
+        logo.setAttribute('aria-label', titleText);
         imageLoader.setLazyImage(logo, logoUrl);
         logo.classList.remove('hide');
         title.classList.add('hide');
@@ -98,19 +152,43 @@ function renderHeroTitle(page, item, logoUrl) {
     }
 }
 
+function getHeroYear(item) {
+    if (item.Type === 'Series') {
+        return getSeriesYears(item);
+    }
+
+    return item.ProductionYear ? String(item.ProductionYear) : '';
+}
+
+function getHeroLength(item) {
+    // A show's runtime is a per-episode average; its season count says more.
+    if (item.Type === 'Series') {
+        if (!item.ChildCount) {
+            return '';
+        }
+
+        const seasonsLabel = globalize.translate(item.ChildCount === 1 ? 'Season' : 'TypeOptionPluralSeason');
+        return `${item.ChildCount} ${seasonsLabel}`;
+    }
+
+    return item.RunTimeTicks ? datetime.getDisplayDuration(item.RunTimeTicks) : '';
+}
+
 function renderHeroMeta(page, item) {
     const parts = [];
+    const year = getHeroYear(item);
+    const length = getHeroLength(item);
 
-    if (item.ProductionYear) {
-        parts.push(`<span class="detailHeroMetaItem">${escapeHtml(String(item.ProductionYear))}</span>`);
+    if (year) {
+        parts.push(`<span class="detailHeroMetaItem">${escapeHtml(year)}</span>`);
     }
 
     if (item.OfficialRating) {
         parts.push(`<span class="detailHeroMetaItem detailHeroRating">${escapeHtml(item.OfficialRating)}</span>`);
     }
 
-    if (item.RunTimeTicks) {
-        parts.push(`<span class="detailHeroMetaItem">${escapeHtml(datetime.getDisplayDuration(item.RunTimeTicks))}</span>`);
+    if (length) {
+        parts.push(`<span class="detailHeroMetaItem">${escapeHtml(length)}</span>`);
     }
 
     const genres = getHeroGenres(item);

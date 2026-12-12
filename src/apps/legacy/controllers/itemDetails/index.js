@@ -22,8 +22,17 @@ import layoutManager from 'components/layoutManager';
 import listView from 'components/listview/listview';
 import loading from 'components/loading/loading';
 import ItemDetailsMetadataList from 'components/itemDetails/ItemDetailsMetadataList';
-import { bindDetailHero, isHeroLayout, renderDetailHero, renderHeroProgress, setHeroLayout } from 'components/itemDetails/hero/detailHero';
-import { describeVersion, getSelectableVersions, isHeroLayoutItem } from 'components/itemDetails/hero/detailHeroUtils';
+import {
+    bindDetailHero,
+    getHeroPlayTarget,
+    isHeroLayout,
+    renderDetailHero,
+    renderHeroPlayState,
+    setHeroLayout,
+    setHeroPlayTarget
+} from 'components/itemDetails/hero/detailHero';
+import { describeVersion, getSelectableVersions, isHeroLayoutItem, pickDefaultSeasonId } from 'components/itemDetails/hero/detailHeroUtils';
+import SeriesEpisodes from 'components/itemDetails/hero/seriesEpisodes';
 import VersionMenu from 'components/itemDetails/hero/versionMenu';
 import { playbackManager } from 'components/playback/playbackmanager';
 import { appRouter } from 'components/router/appRouter';
@@ -420,17 +429,17 @@ function reloadPlayButtons(page, item) {
             } else {
                 btnPlay.title = globalize.translate('Play');
             }
-
-            const playLabel = btnPlay.querySelector('.detailHeroPlayLabel');
-            if (playLabel) {
-                playLabel.textContent = btnPlay.title;
-            }
         }
     } else {
         hideAll(page, 'btnPlay');
         hideAll(page, 'btnReplay');
         hideAll(page, 'btnInstantMix');
         hideAll(page, 'btnShuffle');
+    }
+
+    // The hero's Play may target another item (a show's next episode); it has the last word.
+    if (isHeroLayout(page)) {
+        renderHeroPlayState(page);
     }
 
     return canPlay;
@@ -633,9 +642,26 @@ function reloadFromItem(instance, page, params, item, user) {
 
     const useHeroLayout = isHeroLayoutItem(item);
     setHeroLayout(page, useHeroLayout);
+    instance._heroItemId = useHeroLayout ? item.Id : null;
+
+    if (item.Type !== 'Series' || !useHeroLayout) {
+        instance._seriesEpisodes.hide();
+    }
 
     if (useHeroLayout) {
-        renderDetailHero(page, item, apiClient, logoImageUrl(item, apiClient, { maxHeight: 320 }));
+        renderDetailHero(page, item, apiClient, {
+            logoUrl: logoImageUrl(item, apiClient, { maxHeight: 320 }),
+            seriesUrl: item.Type === 'Episode' && item.SeriesId ?
+                appRouter.getRouteUrl({ Id: item.SeriesId, Type: 'Series', ServerId: item.ServerId }) :
+                null
+        });
+
+        if (item.Type === 'Series') {
+            setHeroPlayTarget(page, null, { showEpisodeLabel: true });
+            loadSeriesHero(instance, page, item, apiClient, instance._requestedSeasonId);
+        } else {
+            setHeroPlayTarget(page, item);
+        }
     } else {
         // Start rendering the artwork first
         renderImage(page, item, apiClient);
@@ -748,6 +774,52 @@ function reloadFromItem(instance, page, params, item, user) {
     }
 
     autoFocus(page);
+}
+
+const SEASON_FIELDS = 'ItemCounts,PrimaryImageAspectRatio,CanDelete,MediaSourceCount';
+
+/** The episode a show's Play button continues with, or null when there is none. */
+function getNextUpEpisode(apiClient, seriesId) {
+    return apiClient.getNextUpEpisodes({
+        SeriesId: seriesId,
+        UserId: apiClient.getCurrentUserId(),
+        Limit: 1,
+        Fields: 'MediaSources,MediaSourceCount',
+        EnableTotalRecordCount: false
+    }).then(result => result.Items?.[0] ?? null);
+}
+
+function isCurrentHeroItem(instance, item) {
+    return instance._heroItemId === item.Id;
+}
+
+/** Loads a show's seasons and next episode, then fills the hero's Play button and the episode list. */
+function loadSeriesHero(instance, page, series, apiClient, requestedSeasonId) {
+    return Promise.all([
+        apiClient.getSeasons(series.Id, { userId: apiClient.getCurrentUserId(), Fields: SEASON_FIELDS }),
+        getNextUpEpisode(apiClient, series.Id)
+    ]).then(([seasonsResult, nextUpEpisode]) => {
+        if (!isCurrentHeroItem(instance, series)) {
+            return;
+        }
+
+        const seasons = seasonsResult.Items || [];
+        setHeroPlayTarget(page, nextUpEpisode, { showEpisodeLabel: true });
+        return instance._seriesEpisodes.render(apiClient, series, seasons, pickDefaultSeasonId(seasons, requestedSeasonId, nextUpEpisode));
+    }).catch(err => {
+        console.error('[ItemDetails] failed to load seasons or next up for series', series.Id, err);
+    });
+}
+
+/** Re-resolves a show's next episode, e.g. after one was watched. */
+function refreshSeriesPlayTarget(instance, page, series, apiClient) {
+    return getNextUpEpisode(apiClient, series.Id).then(nextUpEpisode => {
+        if (isCurrentHeroItem(instance, series)) {
+            setHeroPlayTarget(page, nextUpEpisode, { showEpisodeLabel: true });
+        }
+    }).catch(err => {
+        console.error('[ItemDetails] failed to refresh next up for series', series.Id, err);
+    });
 }
 
 function logoImageUrl(item, apiClient, options) {
@@ -911,7 +983,13 @@ function setInitialCollapsibleState(page, item, apiClient, context, user) {
             page.querySelector('#childrenCollapsible').classList.add('hide');
         }
 
-        renderChildren(page, item);
+        if (isHeroLayout(page) && item.Type === 'Series') {
+            // The hero's episode browser replaces the season cards.
+            page.querySelector('#listChildrenCollapsible').classList.add('hide');
+            page.querySelector('#childrenCollapsible').classList.add('hide');
+        } else {
+            renderChildren(page, item);
+        }
     } else {
         page.querySelector('#listChildrenCollapsible').classList.add('hide');
         page.querySelector('#childrenCollapsible').classList.add('hide');
@@ -919,7 +997,12 @@ function setInitialCollapsibleState(page, item, apiClient, context, user) {
 
     if (item.Type == 'Series') {
         renderSeriesSchedule(page, item);
-        renderNextUp(page, item, user);
+        if (isHeroLayout(page)) {
+            // The hero's Play button already continues with the next episode.
+            page.querySelector('.nextUpSection').classList.add('hide');
+        } else {
+            renderNextUp(page, item, user);
+        }
     } else {
         page.querySelector('.nextUpSection').classList.add('hide');
     }
@@ -2069,11 +2152,45 @@ export default function (view, params) {
         const apiClient = getApiClient();
 
         Promise.all([getPromise(apiClient, pageParams), apiClient.getCurrentUser()]).then(([item, user]) => {
-            currentItem = item;
-            reloadFromItem(instance, page, pageParams, item, user);
+            return resolvePageItem(instance, apiClient, item).then(pageItem => {
+                currentItem = pageItem;
+                reloadFromItem(instance, page, pageParams, pageItem, user);
+            });
         }).catch((error) => {
             console.error('failed to get item or current user: ', error);
         });
+    }
+
+    /**
+     * Seasons have no page of their own: a season link shows its show with that season picked.
+     */
+    function resolvePageItem(instance, apiClient, item) {
+        if (item.Type !== 'Season' || !item.SeriesId) {
+            instance._requestedSeasonId = null;
+            return Promise.resolve(item);
+        }
+
+        instance._requestedSeasonId = item.Id;
+        return apiClient.getItem(apiClient.getCurrentUserId(), item.SeriesId);
+    }
+
+    function onSeasonMenu(season, button) {
+        const apiClient = getApiClient();
+
+        apiClient.getCurrentUser().then(function (user) {
+            return itemContextMenu.show({
+                ...getContextMenuOptions(season, user, button),
+                play: true,
+                shuffle: true
+            });
+        }).then(function (result) {
+            if (result.deleted && self._requestedSeasonId === season.Id) {
+                // This page's own URL is the deleted season; land on the show instead.
+                appRouter.showItem(currentItem.Id, currentItem.ServerId);
+            } else if (result.deleted || result.updated) {
+                reload(self, view, params);
+            }
+        }).catch(() => { /* menu dismissed */ });
     }
 
     function splitVersions(instance, page, apiClient, pageParams) {
@@ -2131,8 +2248,7 @@ export default function (view, params) {
      * Plays one version of the current item without explicit track indexes, so the
      * player applies the user's audio and subtitle preferences to that version.
      */
-    function playHeroVersion(mediaSourceId, mode) {
-        const item = currentItem;
+    function playHeroVersion(item, mediaSourceId, mode) {
         const playVersion = (startPositionTicks) => playbackManager.play({
             items: [item],
             mediaSourceId,
@@ -2156,18 +2272,20 @@ export default function (view, params) {
 
     function onHeroPlay(button, mode) {
         const versionMenu = self._versionMenu;
-        const versions = getSelectableVersions(currentItem, canSelectMediaSource(currentItem));
+        // A show plays its next episode; without one, the show itself (from the start).
+        const item = getHeroPlayTarget(view) || currentItem;
+        const versions = getSelectableVersions(item, canSelectMediaSource(item));
 
         if (versions.length < 2) {
             versionMenu.close();
-            playHeroVersion(versions[0]?.Id, mode);
+            playHeroVersion(item, versions[0]?.Id, mode);
             return;
         }
 
         // Pressing the same button again skips the choice and plays the default version.
         if (versionMenu.isOpenFor(button)) {
             versionMenu.close();
-            playHeroVersion(versions[0].Id, mode);
+            playHeroVersion(item, versions[0].Id, mode);
             return;
         }
 
@@ -2176,7 +2294,7 @@ export default function (view, params) {
             formatDuration: datetime.getDisplayDuration
         }));
 
-        versionMenu.open(button, options, versionId => playHeroVersion(versionId, mode), {
+        versionMenu.open(button, options, versionId => playHeroVersion(item, versionId, mode), {
             title: globalize.translate('HeaderSelectVersion'),
             defaultLabel: globalize.translate('Default')
         });
@@ -2302,13 +2420,26 @@ export default function (view, params) {
 
         // Match by item id: alternate versions share the same user data key, so a key match
         // would apply another version's progress to the displayed item.
-        const userData = (Data?.UserDataList ?? []).find(u => u.ItemId == currentItem.Id);
+        const userDataList = Data?.UserDataList ?? [];
+        const userData = userDataList.find(u => u.ItemId == currentItem.Id);
+
+        // A show's Play targets its next episode, whose own progress arrives separately.
+        const heroTarget = isHeroLayout(view) ? getHeroPlayTarget(view) : null;
+        const heroTargetUserData = heroTarget && heroTarget !== currentItem ?
+            userDataList.find(u => u.ItemId == heroTarget.Id) :
+            null;
+
+        if (heroTargetUserData) {
+            heroTarget.UserData = heroTargetUserData;
+            renderHeroPlayState(view);
+        }
 
         if (userData) {
             currentItem.UserData = userData;
             reloadPlayButtons(view, currentItem);
-            if (isHeroLayout(view)) {
-                renderHeroProgress(view, currentItem);
+            if (isHeroLayout(view) && currentItem.Type === 'Series') {
+                // Watching an episode changes the show's data and may move on to the next one.
+                refreshSeriesPlayTarget(self, view, currentItem, apiClient);
             }
             autoFocus(view);
         }
@@ -2322,6 +2453,7 @@ export default function (view, params) {
 
         self._unmount = [];
         self._versionMenu = new VersionMenu();
+        self._seriesEpisodes = new SeriesEpisodes(view, { onSeasonMenu });
 
         bindAll(view, '.btnPlay', 'click', onPlayClick);
         bindAll(view, '.btnReplay', 'click', onPlayClick);
@@ -2357,6 +2489,11 @@ export default function (view, params) {
                     renderTrackSelections(page, self, currentItem, true);
                     renderBackdrop(page, currentItem);
                     refreshSelectedVersion();
+                    if (isHeroLayout(page) && currentItem.Type === 'Series') {
+                        // Back from the player: progress and the next episode have moved on.
+                        loadSeriesHero(self, page, currentItem, apiClient,
+                            self._seriesEpisodes.getSelectedSeason()?.Id ?? self._requestedSeasonId);
+                    }
                 }
             } else {
                 reload(self, page, params);

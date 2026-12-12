@@ -7,8 +7,11 @@
         <div class="detailHeroBackdrop" aria-hidden="true"></div>
 
         <div class="detailHeroContent padded-left padded-right">
-            <div class="detailHeroLogo hide" role="img"></div>
-            <h1 class="detailHeroTitle hide"></h1>
+            <a class="detailHeroTitleLink">
+                <div class="detailHeroLogo hide" role="img"></div>
+                <h1 class="detailHeroTitle hide"></h1>
+            </a>
+            <h2 class="detailHeroSubtitle hide"></h2>
 
             <div class="detailHeroMeta"></div>
 
@@ -231,6 +234,22 @@
         </div>
 
         <div class="detailPageSecondaryContainer padded-left padded-bottom-page">
+            <div class="detailEpisodesSection verticalSection detailVerticalSection hide">
+                <div class="detailEpisodesHeader focuscontainer-x padded-right">
+                    <h2 class="sectionTitle detailEpisodesTitle hide"></h2>
+                    <div class="selectContainer detailSeasonSelectContainer hide">
+                        <select is="emby-select" class="detailSeasonSelect" aria-label="${Season}"></select>
+                    </div>
+                    <button is="emby-playstatebutton" type="button" class="paper-icon-button-light detailEpisodesButton btnSeasonPlaystate hide" title="">
+                        <span class="material-icons check" aria-hidden="true"></span>
+                    </button>
+                    <button is="paper-icon-button-light" type="button" class="detailEpisodesButton btnSeasonMore hide" title="${ButtonMore}">
+                        <span class="material-icons more_vert" aria-hidden="true"></span>
+                    </button>
+                </div>
+                <div is="emby-itemscontainer" class="itemsContainer vertical-list detailEpisodesList padded-right"></div>
+            </div>
+
             <div id="childrenCollapsible" class="hide verticalSection detailVerticalSection">
                 <h2 class="sectionTitle sectionTitle-cards hide">
                     <span></span>

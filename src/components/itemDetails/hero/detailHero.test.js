@@ -34,7 +34,8 @@ const {
     bindDetailHero,
     isHeroLayout,
     renderDetailHero,
-    renderHeroProgress,
+    getHeroPlayTarget,
+    setHeroPlayTarget,
     setHeroLayout
 } = await import('./detailHero');
 
@@ -87,7 +88,7 @@ describe('detailHero', () => {
 
     describe('renderDetailHero', () => {
         it('shows the logo instead of the text title when one exists', () => {
-            renderDetailHero(page, makeMovie(), apiClient, 'https://server/logo.png');
+            renderDetailHero(page, makeMovie(), apiClient, { logoUrl: 'https://server/logo.png' });
 
             const logo = page.querySelector('.detailHeroLogo');
             expect(imageLoader.setLazyImage).toHaveBeenCalledWith(logo, 'https://server/logo.png');
@@ -97,7 +98,7 @@ describe('detailHero', () => {
         });
 
         it('falls back to the text title without a logo', () => {
-            renderDetailHero(page, makeMovie({ Name: 'No <Logo>' }), apiClient, null);
+            renderDetailHero(page, makeMovie({ Name: 'No <Logo>' }), apiClient);
 
             const title = page.querySelector('.detailHeroTitle');
             expect(title.textContent).toBe('No <Logo>');
@@ -109,19 +110,19 @@ describe('detailHero', () => {
             const backdrop = page.querySelector('.detailHeroBackdrop');
             const hero = page.querySelector('.detailHero');
 
-            renderDetailHero(page, makeMovie(), apiClient, null);
+            renderDetailHero(page, makeMovie(), apiClient);
             expect(getItemBackdropImageUrl).toHaveBeenCalledWith(apiClient, expect.objectContaining({ Id: 'movie1' }), { maxWidth: 1920 });
             expect(imageLoader.lazyImage).toHaveBeenCalledWith(backdrop, 'https://server/backdrop.jpg');
             expect(hero.classList.contains('detailHero-noBackdrop')).toBe(false);
 
             vi.mocked(getItemBackdropImageUrl).mockClear();
-            renderDetailHero(page, makeMovie({ BackdropImageTags: [] }), apiClient, null);
+            renderDetailHero(page, makeMovie({ BackdropImageTags: [] }), apiClient);
             expect(getItemBackdropImageUrl).not.toHaveBeenCalled();
             expect(hero.classList.contains('detailHero-noBackdrop')).toBe(true);
         });
 
         it('renders year, rating, runtime and up to three genres', () => {
-            renderDetailHero(page, makeMovie(), apiClient, null);
+            renderDetailHero(page, makeMovie(), apiClient);
 
             const items = Array.from(page.querySelectorAll('.detailHeroMetaItem')).map(e => e.textContent);
             expect(items).toEqual(['2016', 'PG-13', '1h 56m', 'Drama · Mystery · Science Fiction']);
@@ -129,7 +130,7 @@ describe('detailHero', () => {
         });
 
         it('escapes metadata and hides an empty meta row', () => {
-            renderDetailHero(page, makeMovie({ OfficialRating: '<b>R</b>' }), apiClient, null);
+            renderDetailHero(page, makeMovie({ OfficialRating: '<b>R</b>' }), apiClient);
             expect(page.querySelector('.detailHeroRating').textContent).toBe('<b>R</b>');
 
             renderDetailHero(page, makeMovie({
@@ -137,12 +138,12 @@ describe('detailHero', () => {
                 OfficialRating: null,
                 RunTimeTicks: null,
                 Genres: []
-            }), apiClient, null);
+            }), apiClient);
             expect(page.querySelector('.detailHeroMeta').classList.contains('hide')).toBe(true);
         });
 
         it('renders a sanitized overview and hides the section without one', () => {
-            renderDetailHero(page, makeMovie({ Overview: 'Hello <img src=x onerror="alert(1)"> [link](https://example.com)' }), apiClient, null);
+            renderDetailHero(page, makeMovie({ Overview: 'Hello <img src=x onerror="alert(1)"> [link](https://example.com)' }), apiClient);
 
             const text = page.querySelector('.detailHeroOverviewText');
             expect(text.querySelector('img').hasAttribute('onerror')).toBe(false);
@@ -150,7 +151,7 @@ describe('detailHero', () => {
             expect(text.classList.contains('detailHeroOverviewText-clamped')).toBe(true);
             expect(page.querySelector('.detailHeroOverview').classList.contains('hide')).toBe(false);
 
-            renderDetailHero(page, makeMovie({ Overview: '' }), apiClient, null);
+            renderDetailHero(page, makeMovie({ Overview: '' }), apiClient);
             expect(page.querySelector('.detailHeroOverview').classList.contains('hide')).toBe(true);
         });
 
@@ -160,11 +161,11 @@ describe('detailHero', () => {
 
             Object.defineProperty(text, 'scrollHeight', { configurable: true, value: 200 });
             Object.defineProperty(text, 'clientHeight', { configurable: true, value: 96 });
-            renderDetailHero(page, makeMovie(), apiClient, null);
+            renderDetailHero(page, makeMovie(), apiClient);
             expect(toggle.classList.contains('hide')).toBe(false);
 
             Object.defineProperty(text, 'scrollHeight', { configurable: true, value: 96 });
-            renderDetailHero(page, makeMovie(), apiClient, null);
+            renderDetailHero(page, makeMovie(), apiClient);
             expect(toggle.classList.contains('hide')).toBe(true);
         });
     });
@@ -172,7 +173,7 @@ describe('detailHero', () => {
     describe('bindDetailHero', () => {
         it('expands and collapses the overview', () => {
             bindDetailHero(page);
-            renderDetailHero(page, makeMovie(), apiClient, null);
+            renderDetailHero(page, makeMovie(), apiClient);
 
             const text = page.querySelector('.detailHeroOverviewText');
             const toggle = page.querySelector('.detailHeroOverviewToggle');
@@ -187,25 +188,152 @@ describe('detailHero', () => {
         });
     });
 
-    describe('renderHeroProgress', () => {
-        it('shows the progress bar and remaining time for a started movie', () => {
-            renderHeroProgress(page, makeMovie({
+    describe('series and episodes', () => {
+        function makeSeries(overrides = {}) {
+            return {
+                Id: 'series1',
+                Name: 'Severance',
+                Type: 'Series',
+                ProductionYear: 2022,
+                Status: 'Continuing',
+                OfficialRating: 'TV-MA',
+                RunTimeTicks: 50 * TICKS_PER_MINUTE,
+                ChildCount: 2,
+                Genres: ['Drama', 'Mystery'],
+                Overview: 'Office workers have their memories split.',
+                BackdropImageTags: ['tag1'],
+                ...overrides
+            };
+        }
+
+        function makeEpisode(overrides = {}) {
+            return {
+                Id: 'episode1',
+                Name: 'Good News About Hell',
+                Type: 'Episode',
+                SeriesId: 'series1',
+                SeriesName: 'Severance',
+                ParentIndexNumber: 1,
+                IndexNumber: 1,
+                ProductionYear: 2022,
+                RunTimeTicks: 57 * TICKS_PER_MINUTE,
+                BackdropImageTags: [],
+                ParentBackdropImageTags: ['seriesTag'],
+                UserData: { PlaybackPositionTicks: 0 },
+                ...overrides
+            };
+        }
+
+        function metaItems() {
+            return Array.from(page.querySelectorAll('.detailHeroMetaItem')).map(e => e.textContent);
+        }
+
+        it('shows a season count instead of the per-episode runtime for a show', () => {
+            renderDetailHero(page, makeSeries(), apiClient);
+            expect(metaItems()).toEqual(['2022', 'TV-MA', '2 TypeOptionPluralSeason', 'Drama · Mystery']);
+
+            renderDetailHero(page, makeSeries({ ChildCount: 1 }), apiClient);
+            expect(metaItems()).toContain('1 Season');
+        });
+
+        it('shows the year range of an ended show', () => {
+            renderDetailHero(page, makeSeries({ Status: 'Ended', EndDate: '2013-05-01T00:00:00Z', ProductionYear: 2008 }), apiClient);
+            expect(metaItems()[0]).toBe('2008–2013');
+        });
+
+        it('heads an episode with its show and names the episode in the subtitle', () => {
+            renderDetailHero(page, makeEpisode(), apiClient, { seriesUrl: '#/details?id=series1' });
+
+            expect(page.querySelector('.detailHeroTitle').textContent).toBe('Severance');
+            const subtitle = page.querySelector('.detailHeroSubtitle');
+            expect(subtitle.textContent).toBe('S1:E1 · Good News About Hell');
+            expect(subtitle.classList.contains('hide')).toBe(false);
+            expect(page.querySelector('.detailHeroTitleLink').getAttribute('href')).toBe('#/details?id=series1');
+            expect(metaItems()).toEqual(['2022', '57m']);
+        });
+
+        it('uses the show backdrop for an episode without its own', () => {
+            renderDetailHero(page, makeEpisode(), apiClient);
+            expect(getItemBackdropImageUrl).toHaveBeenCalled();
+            expect(page.querySelector('.detailHero').classList.contains('detailHero-noBackdrop')).toBe(false);
+        });
+
+        it('drops the subtitle and title link for a movie', () => {
+            renderDetailHero(page, makeEpisode(), apiClient, { seriesUrl: '#/x' });
+            renderDetailHero(page, makeMovie(), apiClient);
+
+            expect(page.querySelector('.detailHeroSubtitle').classList.contains('hide')).toBe(true);
+            expect(page.querySelector('.detailHeroTitleLink').hasAttribute('href')).toBe(false);
+            expect(page.querySelector('.detailHeroTitle').textContent).toBe('Arrival');
+        });
+    });
+
+    describe('setHeroPlayTarget', () => {
+        function playLabel() {
+            return page.querySelector('.detailHeroPlayLabel').textContent;
+        }
+
+        function isHidden(selector) {
+            return page.querySelector(selector).classList.contains('hide');
+        }
+
+        it('shows progress, remaining time and restart for a started movie', () => {
+            setHeroPlayTarget(page, makeMovie({
                 RunTimeTicks: 120 * TICKS_PER_MINUTE,
                 UserData: { PlaybackPositionTicks: 30 * TICKS_PER_MINUTE }
             }));
 
             const progress = page.querySelector('.detailHeroProgress');
-            expect(progress.classList.contains('hide')).toBe(false);
+            expect(playLabel()).toBe('ButtonResume');
+            expect(page.querySelector('.detailHeroPlayButton').title).toBe('ButtonResume');
+            expect(isHidden('.detailHeroProgress')).toBe(false);
             expect(progress.querySelector('.detailHeroProgressFill').style.width).toBe('25%');
             expect(progress.querySelector('.detailHeroProgressText').textContent).toBe('TimeRemainingValue(1h 30m)');
+            expect(isHidden('.detailHero .btnReplay')).toBe(false);
         });
 
-        it('hides the progress bar for an unstarted movie', () => {
-            renderHeroProgress(page, makeMovie());
-            expect(page.querySelector('.detailHeroProgress').classList.contains('hide')).toBe(true);
+        it('hides progress and restart for an unstarted movie', () => {
+            setHeroPlayTarget(page, makeMovie());
+            expect(playLabel()).toBe('Play');
+            expect(isHidden('.detailHeroProgress')).toBe(true);
+            expect(isHidden('.detailHero .btnReplay')).toBe(true);
 
-            renderHeroProgress(page, makeMovie({ UserData: undefined }));
-            expect(page.querySelector('.detailHeroProgress').classList.contains('hide')).toBe(true);
+            setHeroPlayTarget(page, makeMovie({ UserData: undefined }));
+            expect(isHidden('.detailHeroProgress')).toBe(true);
+        });
+
+        it('names the next episode of a show in the label and progress', () => {
+            const episode = {
+                Id: 'e5',
+                Type: 'Episode',
+                ParentIndexNumber: 2,
+                IndexNumber: 5,
+                RunTimeTicks: 40 * TICKS_PER_MINUTE,
+                UserData: { PlaybackPositionTicks: 10 * TICKS_PER_MINUTE }
+            };
+
+            setHeroPlayTarget(page, episode, { showEpisodeLabel: true });
+
+            expect(getHeroPlayTarget(page)).toBe(episode);
+            expect(playLabel()).toBe('ButtonResume S2:E5');
+            expect(page.querySelector('.detailHeroProgressText').textContent).toBe('S2:E5 · TimeRemainingValue(30m)');
+
+            episode.UserData = { PlaybackPositionTicks: 0 };
+            setHeroPlayTarget(page, episode, { showEpisodeLabel: true });
+            expect(playLabel()).toBe('Play S2:E5');
+        });
+
+        it('falls back to a plain Play when a show has no next episode', () => {
+            setHeroPlayTarget(page, null, { showEpisodeLabel: true });
+
+            expect(getHeroPlayTarget(page)).toBeNull();
+            expect(playLabel()).toBe('Play');
+            expect(isHidden('.detailHeroProgress')).toBe(true);
+            expect(isHidden('.detailHero .btnReplay')).toBe(true);
+        });
+
+        it('has no target before one is set', () => {
+            expect(getHeroPlayTarget(page)).toBeNull();
         });
     });
 });
