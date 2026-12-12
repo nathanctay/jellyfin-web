@@ -1,0 +1,373 @@
+// Streamlined details layout (movies): artwork on the right, the essentials on the left.
+// Shares the carousel's accent and corner radius so the two read as one system.
+$hero-accent: #00a4dc;
+$hero-accent-hover: #0090c4;
+$hero-radius: 4px;
+// Neutral grey reads on both dark and light themes.
+$hero-control-surface: rgba(128, 128, 128, 0.22);
+$hero-control-surface-hover: rgba(128, 128, 128, 0.36);
+
+.detailHeroLayout {
+    // The hero replaces the classic header: banner, floating logo, poster, ribbon,
+    // track selects and the director/writer/studio lists.
+    #itemBackdrop,
+    .detailLogo,
+    .detailPagePrimaryContainer {
+        display: none !important;
+    }
+
+    .detailPageWrapperContainer {
+        min-height: 0 !important;
+    }
+
+    // Let the first row ride up into the hero's faded bottom edge.
+    .detailPageSecondaryContainer {
+        position: relative;
+        z-index: 1;
+        margin-top: -2rem;
+    }
+}
+
+.detailHero {
+    position: relative;
+    // Above the rows that ride up into its bottom edge, so the version menu is not
+    // covered by them. Empty areas let clicks through to those rows.
+    z-index: 2;
+    display: flex;
+    pointer-events: none;
+    align-items: center;
+    min-height: clamp(30rem, 82vh, 1080px);
+    padding: 6rem 0 4rem;
+    box-sizing: border-box;
+
+    .layout-tv & {
+        min-height: 78vh;
+        padding-top: 2rem;
+    }
+}
+
+.detailHeroBackdrop {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 72%;
+    background-size: cover;
+    background-position: center 20%;
+    background-repeat: no-repeat;
+    // Fade into the page on the left (behind the text) and at the bottom (into the rows).
+    // Masking instead of painting a gradient keeps it correct for any theme background.
+    mask-image:
+        linear-gradient(to right, transparent 0%, rgba(0, 0, 0, 0.6) 22%, #000 48%),
+        linear-gradient(to top, transparent 0%, #000 30%);
+    mask-composite: intersect;
+    pointer-events: none;
+
+    [dir="rtl"] & {
+        right: auto;
+        left: 0;
+        mask-image:
+            linear-gradient(to left, transparent 0%, rgba(0, 0, 0, 0.6) 22%, #000 48%),
+            linear-gradient(to top, transparent 0%, #000 30%);
+    }
+
+    .detailHero-noBackdrop & {
+        display: none;
+    }
+}
+
+.detailHeroContent {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
+    width: 100%;
+    max-width: min(40rem, 46%);
+    box-sizing: content-box;
+    pointer-events: auto;
+}
+
+.detailHeroLogo {
+    width: 100%;
+    max-width: 28rem;
+    height: clamp(5rem, 11vw, 9rem);
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: left bottom;
+    filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.6));
+
+    [dir="rtl"] & {
+        background-position: right bottom;
+    }
+}
+
+.detailHeroTitle {
+    margin: 0;
+    font-size: clamp(2rem, 4vw, 3.25rem);
+    font-weight: 700;
+    line-height: 1.1;
+}
+
+.detailHeroMeta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 1rem;
+    font-size: 0.95rem;
+    font-weight: 500;
+    opacity: 0.9;
+}
+
+.detailHeroMetaItem {
+    display: inline-flex;
+    align-items: center;
+}
+
+.detailHeroRating {
+    padding: 0 0.4em;
+    border: 1px solid currentColor;
+    border-radius: 3px;
+    font-size: 0.85em;
+    line-height: 1.5;
+}
+
+.detailHeroActions {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+.detailHeroPlayButton.emby-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-width: 9rem;
+    margin: 0;
+    padding: 0.7rem 1.6rem;
+    border-radius: $hero-radius;
+    background: $hero-accent;
+    color: #fff;
+    font-size: 1rem;
+    font-weight: 600;
+
+    &:hover,
+    &:focus {
+        background: $hero-accent-hover;
+    }
+
+    .material-icons {
+        font-size: 1.5rem;
+    }
+}
+
+.detailHeroIconButton.emby-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.9rem;
+    height: 2.9rem;
+    margin: 0;
+    padding: 0;
+    border-radius: $hero-radius;
+    background: $hero-control-surface;
+    color: inherit;
+
+    &:hover,
+    &:focus {
+        background: $hero-control-surface-hover;
+    }
+
+    .material-icons {
+        font-size: 1.4rem;
+    }
+}
+
+// videoosd.scss hides every .btnUserRating below 30em once the player has loaded;
+// that rule is meant for the OSD, not this page.
+.detailHeroIconButton.btnUserRating:not(.hide) {
+    display: inline-flex !important;
+}
+
+.detailHeroPlayButton.emby-button:focus-visible,
+.detailHeroIconButton.emby-button:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+}
+
+.detailHeroProgress {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: 0.85rem;
+    opacity: 0.85;
+}
+
+.detailHeroProgressBar {
+    width: 10rem;
+    height: 4px;
+    overflow: hidden;
+    border-radius: 2px;
+    background: rgba(128, 128, 128, 0.4);
+}
+
+.detailHeroProgressFill {
+    height: 100%;
+    background: $hero-accent;
+}
+
+.detailHeroOverviewText {
+    font-size: 1rem;
+    line-height: 1.5;
+
+    p {
+        margin: 0 0 0.5em;
+    }
+
+    p:last-child {
+        margin-bottom: 0;
+    }
+
+    a {
+        color: inherit;
+    }
+}
+
+.detailHeroOverviewText-clamped {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+}
+
+.detailHeroOverviewToggle.emby-button {
+    margin: 0.35rem 0 0;
+    padding: 0;
+    font-weight: 600;
+    opacity: 0.8;
+}
+
+.detailVersionMenu {
+    position: absolute;
+    top: calc(100% + 0.5rem);
+    z-index: 10;
+    min-width: 18rem;
+    max-width: min(26rem, 90vw);
+    padding: 0.4rem;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 6px;
+    background: #1c1c1c;
+    color: #fff;
+    box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.5);
+}
+
+.detailVersionMenuTitle {
+    padding: 0.5rem 0.75rem 0.35rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    opacity: 0.6;
+}
+
+.detailVersionMenuItem {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    width: 100%;
+    padding: 0.6rem 0.75rem;
+    border: 0;
+    border-radius: $hero-radius;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+
+    &:hover,
+    &:focus {
+        outline: none;
+        background: rgba(255, 255, 255, 0.1);
+    }
+
+    &:focus-visible {
+        outline: 2px solid $hero-accent;
+        outline-offset: -2px;
+    }
+}
+
+.detailVersionMenuName {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 600;
+}
+
+.detailVersionMenuBadge {
+    padding: 0 0.35rem;
+    border-radius: 3px;
+    background: $hero-accent;
+    font-size: 0.7rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.detailVersionMenuDetail {
+    margin-top: 0.15rem;
+    font-size: 0.85rem;
+    opacity: 0.7;
+}
+
+// Narrow screens and phones: stack the artwork above the details.
+@mixin hero-stacked {
+    .detailHero {
+        display: block;
+        min-height: 0;
+        padding: 0 0 1.5rem;
+    }
+
+    .detailHeroBackdrop {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        mask-image: linear-gradient(to top, transparent 0%, #000 35%);
+    }
+
+    .detailHeroContent {
+        // Auto width fills the screen inside the side padding; the desktop's
+        // width: 100% would add that padding on top and overflow to the right.
+        width: auto;
+        max-width: none;
+        margin-top: -3rem;
+    }
+
+    .detailHero-noBackdrop .detailHeroContent {
+        margin-top: 4rem;
+    }
+
+    .detailHeroLogo {
+        max-width: 70%;
+        height: clamp(4rem, 18vw, 7rem);
+    }
+
+    .detailVersionMenu {
+        min-width: min(18rem, 90vw);
+    }
+}
+
+.layout-mobile {
+    @include hero-stacked;
+
+    .detailHero {
+        padding-top: 3rem;
+    }
+}
+
+@media all and (max-width: 50em) {
+    .layout-desktop {
+        @include hero-stacked;
+    }
+}

@@ -3,6 +3,65 @@
 
     <div class="detailLogo"></div>
 
+    <div class="detailHero hide">
+        <div class="detailHeroBackdrop" aria-hidden="true"></div>
+
+        <div class="detailHeroContent padded-left padded-right">
+            <div class="detailHeroLogo hide" role="img"></div>
+            <h1 class="detailHeroTitle hide"></h1>
+
+            <div class="detailHeroMeta"></div>
+
+            <div class="detailHeroActions focuscontainer-x">
+                <button is="emby-button" type="button" class="btnPlay hide detailHeroPlayButton" title="${Play}" data-action="resume" aria-haspopup="menu" aria-expanded="false">
+                    <span class="material-icons play_arrow" aria-hidden="true"></span>
+                    <span class="detailHeroPlayLabel">${Play}</span>
+                </button>
+
+                <button is="emby-button" type="button" class="btnReplay hide detailHeroIconButton" title="${PlayFromBeginning}" data-action="play" aria-haspopup="menu" aria-expanded="false">
+                    <span class="material-icons replay" aria-hidden="true"></span>
+                </button>
+
+                <button is="emby-button" type="button" class="btnPlayTrailer hide detailHeroIconButton" title="${ButtonTrailer}">
+                    <span class="material-icons theaters" aria-hidden="true"></span>
+                </button>
+
+                <button is="emby-playstatebutton" type="button" class="btnPlaystate hide detailHeroIconButton" title="">
+                    <span class="material-icons check" aria-hidden="true"></span>
+                </button>
+
+                <button is="emby-ratingbutton" type="button" class="btnUserRating hide detailHeroIconButton" title="${Rate}">
+                    <span class="material-icons favorite" aria-hidden="true"></span>
+                </button>
+
+                <button is="emby-button" type="button" class="btnSplitVersions hide detailHeroIconButton" title="${ButtonSplit}">
+                    <!-- 'arrow_split' from Material Symbols (Apache 2.0), which is not included in the bundled Material Icons font -->
+                    <span class="material-icons" aria-hidden="true">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960" fill="currentColor" style="width: 1em; height: 1em; display: block;">
+                            <path d="M160-440v-80h304l200-200H560v-80h240v240h-80v-104L496-440H160Zm400 280v-80h104L536-366l58-58 126 128v-104h80v240H560Z" />
+                        </svg>
+                    </span>
+                </button>
+
+                <button is="emby-button" type="button" class="btnMoreCommands hide detailHeroIconButton" title="${ButtonMore}">
+                    <span class="material-icons more_vert" aria-hidden="true"></span>
+                </button>
+            </div>
+
+            <div class="detailHeroProgress hide">
+                <div class="detailHeroProgressBar">
+                    <div class="detailHeroProgressFill"></div>
+                </div>
+                <span class="detailHeroProgressText"></span>
+            </div>
+
+            <div class="detailHeroOverview hide">
+                <div class="detailHeroOverviewText"></div>
+                <button is="emby-button" type="button" class="detailHeroOverviewToggle button-link hide">${ShowMore}</button>
+            </div>
+        </div>
+    </div>
+
     <div class="detailPageWrapperContainer">
         <div class="detailPagePrimaryContainer">
             <div class="detailImageContainer hide-mobile"></div>

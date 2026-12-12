@@ -22,6 +22,9 @@ import layoutManager from 'components/layoutManager';
 import listView from 'components/listview/listview';
 import loading from 'components/loading/loading';
 import ItemDetailsMetadataList from 'components/itemDetails/ItemDetailsMetadataList';
+import { bindDetailHero, isHeroLayout, renderDetailHero, renderHeroProgress, setHeroLayout } from 'components/itemDetails/hero/detailHero';
+import { describeVersion, getSelectableVersions, isHeroLayoutItem } from 'components/itemDetails/hero/detailHeroUtils';
+import VersionMenu from 'components/itemDetails/hero/versionMenu';
 import { playbackManager } from 'components/playback/playbackmanager';
 import { appRouter } from 'components/router/appRouter';
 import itemShortcuts from 'components/shortcuts';
@@ -197,10 +200,17 @@ function renderSeriesTimerEditor(page, item, apiClient, user) {
     hideAll(page, 'btnCancelSeriesTimer');
 }
 
+function canSelectMediaSource(item) {
+    return !!item.MediaSources
+        && itemHelper.supportsMediaSourceSelection(item)
+        && playbackManager.getSupportedCommands().indexOf('PlayMediaSource') !== -1
+        && playbackManager.canPlay(item);
+}
+
 function renderTrackSelections(page, instance, item, forceReload) {
     const select = page.querySelector('.selectSource');
 
-    if (!item.MediaSources || !itemHelper.supportsMediaSourceSelection(item) || playbackManager.getSupportedCommands().indexOf('PlayMediaSource') === -1 || !playbackManager.canPlay(item)) {
+    if (!canSelectMediaSource(item)) {
         page.querySelector('.trackSelections').classList.add('hide');
         select.innerHTML = '';
         page.querySelector('.selectVideo').innerHTML = '';
@@ -410,6 +420,11 @@ function reloadPlayButtons(page, item) {
             } else {
                 btnPlay.title = globalize.translate('Play');
             }
+
+            const playLabel = btnPlay.querySelector('.detailHeroPlayLabel');
+            if (playLabel) {
+                playLabel.textContent = btnPlay.title;
+            }
         }
     } else {
         hideAll(page, 'btnPlay');
@@ -566,6 +581,12 @@ function setTrailerButtonVisibility(page, item) {
 }
 
 function renderBackdrop(page, item) {
+    // The hero draws its own backdrop; a page backdrop behind it would double up.
+    if (isHeroLayout(page)) {
+        clearBackdrop();
+        return;
+    }
+
     if (!layoutManager.mobile && dom.getWindowSize().innerWidth >= 1000) {
         const isBannerEnabled = !layoutManager.tv && userSettings.detailsBanner();
         // If backdrops are disabled, but the header banner is enabled, add a class to the page to disable the transparency
@@ -608,15 +629,23 @@ function reloadFromItem(instance, page, params, item, user) {
 
     libraryMenu.setTitle('');
     unmount(instance);
+    instance._versionMenu.close();
 
-    // Start rendering the artwork first
-    renderImage(page, item, apiClient);
+    const useHeroLayout = isHeroLayoutItem(item);
+    setHeroLayout(page, useHeroLayout);
 
-    renderLogo(page, item, apiClient);
+    if (useHeroLayout) {
+        renderDetailHero(page, item, apiClient, logoImageUrl(item, apiClient, { maxHeight: 320 }));
+    } else {
+        // Start rendering the artwork first
+        renderImage(page, item, apiClient);
 
-    // Render the mobile header backdrop
-    if (layoutManager.mobile) {
-        renderHeaderBackdrop(page, item, apiClient);
+        renderLogo(page, item, apiClient);
+
+        // Render the mobile header backdrop
+        if (layoutManager.mobile) {
+            renderHeaderBackdrop(page, item, apiClient);
+        }
     }
 
     renderBackdrop(page, item);
@@ -644,11 +673,7 @@ function reloadFromItem(instance, page, params, item, user) {
         return g.Type == 'Grouping';
     });
 
-    if (user.Policy.IsAdministrator && groupedVersions.length) {
-        page.querySelector('.btnSplitVersions').classList.remove('hide');
-    } else {
-        page.querySelector('.btnSplitVersions').classList.add('hide');
-    }
+    hideAll(page, 'btnSplitVersions', user.Policy.IsAdministrator && groupedVersions.length > 0);
 
     itemContextMenu.getCommands(getContextMenuOptions(item, user)).then(commands => {
         if (commands.length) {
@@ -2098,8 +2123,72 @@ export default function (view, params) {
         playbackManager.playTrailers(currentItem);
     }
 
+    function getResumePosition(item, mode) {
+        return mode === ItemAction.Resume ? (item.UserData?.PlaybackPositionTicks || 0) : 0;
+    }
+
+    /**
+     * Plays one version of the current item without explicit track indexes, so the
+     * player applies the user's audio and subtitle preferences to that version.
+     */
+    function playHeroVersion(mediaSourceId, mode) {
+        const item = currentItem;
+        const playVersion = (startPositionTicks) => playbackManager.play({
+            items: [item],
+            mediaSourceId,
+            startPositionTicks
+        });
+
+        // Alternate versions are items of their own; resume from that version's progress.
+        if (mode !== ItemAction.Resume || !mediaSourceId || mediaSourceId === item.Id) {
+            playVersion(getResumePosition(item, mode));
+            return;
+        }
+
+        const apiClient = ServerConnections.getApiClient(item.ServerId);
+        apiClient.getItem(apiClient.getCurrentUserId(), mediaSourceId).then(function (versionItem) {
+            playVersion(getResumePosition(versionItem, mode));
+        }).catch(function (err) {
+            console.error('[ItemDetails] failed to load version progress, playing from the start', err);
+            playVersion(0);
+        });
+    }
+
+    function onHeroPlay(button, mode) {
+        const versionMenu = self._versionMenu;
+        const versions = getSelectableVersions(currentItem, canSelectMediaSource(currentItem));
+
+        if (versions.length < 2) {
+            versionMenu.close();
+            playHeroVersion(versions[0]?.Id, mode);
+            return;
+        }
+
+        // Pressing the same button again skips the choice and plays the default version.
+        if (versionMenu.isOpenFor(button)) {
+            versionMenu.close();
+            playHeroVersion(versions[0].Id, mode);
+            return;
+        }
+
+        const options = versions.map(source => describeVersion(source, {
+            getResolutionText: mediaInfo.getResolutionText,
+            formatDuration: datetime.getDisplayDuration
+        }));
+
+        versionMenu.open(button, options, versionId => playHeroVersion(versionId, mode), {
+            title: globalize.translate('HeaderSelectVersion'),
+            defaultLabel: globalize.translate('Default')
+        });
+    }
+
     function playCurrentItem(button, mode) {
         const item = currentItem;
+
+        if (button.closest('.detailHero')) {
+            onHeroPlay(button, mode);
+            return;
+        }
 
         if (item.Type === 'Program') {
             const apiClient = ServerConnections.getApiClient(item.ServerId);
@@ -2111,7 +2200,7 @@ export default function (view, params) {
             return;
         }
 
-        playItem(item, mode === ItemAction.Resume ? (item.UserData?.PlaybackPositionTicks || 0) : 0);
+        playItem(item, getResumePosition(item, mode));
     }
 
     function onPlayClick() {
@@ -2218,6 +2307,9 @@ export default function (view, params) {
         if (userData) {
             currentItem.UserData = userData;
             reloadPlayButtons(view, currentItem);
+            if (isHeroLayout(view)) {
+                renderHeroProgress(view, currentItem);
+            }
             autoFocus(view);
         }
     }
@@ -2229,6 +2321,7 @@ export default function (view, params) {
         const apiClient = getApiClient();
 
         self._unmount = [];
+        self._versionMenu = new VersionMenu();
 
         bindAll(view, '.btnPlay', 'click', onPlayClick);
         bindAll(view, '.btnReplay', 'click', onPlayClick);
@@ -2242,9 +2335,10 @@ export default function (view, params) {
         view.querySelector('.btnToggleSecondarySubtitles').addEventListener('click', function () {
             toggleSecondarySubtitles(view);
         });
-        view.querySelector('.btnSplitVersions').addEventListener('click', function () {
+        bindAll(view, '.btnSplitVersions', 'click', function () {
             splitVersions(self, view, apiClient, params);
         });
+        bindDetailHero(view);
         bindAll(view, '.btnMoreCommands', 'click', onMoreCommandsClick);
         view.querySelector('.selectSource').addEventListener('change', function () {
             renderVideoSelections(view, self._currentPlaybackMediaSources);
@@ -2277,6 +2371,7 @@ export default function (view, params) {
             itemShortcuts.on(view.querySelector('.nameContainer'));
         });
         view.addEventListener('viewbeforehide', function () {
+            self._versionMenu.close();
             itemShortcuts.off(view.querySelector('.nameContainer'));
             self._unsubscribeUserData?.();
             self._unsubscribeUserData = null;
