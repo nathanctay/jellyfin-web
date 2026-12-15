@@ -16,7 +16,7 @@ import { queryClient } from 'utils/query/queryClient';
 
 import type { SectionContainerElement, SectionOptions } from './section';
 
-function getNextUpFetchFn(
+export function getNextUpFetchFn(
     apiClient: ApiClient,
     userSettings: UserSettings,
     { enableOverflow }: SectionOptions

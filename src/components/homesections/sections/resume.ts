@@ -19,7 +19,7 @@ const dataMonitorHints: Record<string, string> = {
     Video: 'videoplayback,markplayed'
 };
 
-function getItemsToResumeFn(
+export function getItemsToResumeFn(
     apiClient: ApiClient,
     mediaType: MediaType,
     { enableOverflow }: SectionOptions
