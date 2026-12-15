@@ -8,6 +8,7 @@ import { queryClient } from 'utils/query/queryClient';
 
 import { loadRecordings } from './sections/activeRecordings';
 import { loadCollectionRows } from './sections/collectionRows';
+import { loadContinueWatching } from './sections/continueWatching';
 import { loadFeaturedRows } from './sections/featuredRows';
 import { loadLibraryButtons } from './sections/libraryButtons';
 import { loadLibraryTiles } from './sections/libraryTiles';
@@ -78,7 +79,7 @@ export function loadSections(elem, apiClient, user, userSettings) {
                 elem.classList.add('homeSectionsContainer');
 
                 const sectionsToShow = getAllSectionsToShow(userSettings);
-                const promises = sectionsToShow
+                const promises = mergeNextUpIntoResume(sectionsToShow)
                     .map((section, index) => (
                         loadSection(elem, apiClient, user, userSettings, userViews, section, index)
                     ));
@@ -174,6 +175,23 @@ export function resume(elem, options) {
     return Promise.all(promises);
 }
 
+// Fork-only section type: never stored in user settings, only produced by mergeNextUpIntoResume.
+const CONTINUE_WATCHING_SECTION = 'continuewatching';
+
+// With both rows enabled, Continue Watching absorbs Next Up into one row (sections/continueWatching):
+// the Resume slot becomes the merged row and the Next Up slot is left empty.
+function mergeNextUpIntoResume(sections) {
+    if (!sections.includes(HomeSectionType.Resume) || !sections.includes(HomeSectionType.NextUp)) {
+        return sections;
+    }
+
+    return sections.map((section) => {
+        if (section === HomeSectionType.Resume) return CONTINUE_WATCHING_SECTION;
+        if (section === HomeSectionType.NextUp) return HomeSectionType.None;
+        return section;
+    });
+}
+
 function loadSection(page, apiClient, user, userSettings, userViews, section, index) {
     const elem = page.querySelector('.section' + index);
     const options = { enableOverflow: enableScrollX() };
@@ -190,6 +208,9 @@ function loadSection(page, apiClient, user, userSettings, userViews, section, in
             break;
         case HomeSectionType.LiveTv:
             return loadLiveTV(elem, apiClient, user, options);
+        case CONTINUE_WATCHING_SECTION:
+            loadContinueWatching(elem, apiClient, userSettings, options);
+            break;
         case HomeSectionType.NextUp:
             loadNextUp(elem, apiClient, userSettings, options);
             break;
