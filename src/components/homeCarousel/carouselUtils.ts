@@ -32,10 +32,6 @@ export function getSlideLabel(
     return isPlaylistItem ? featuredLabel : suggestionsLabel;
 }
 
-export function isFreshCriticRating(rating: number): boolean {
-    return rating >= 60;
-}
-
 // Mirrors getItemBackdropImageUrl with a preferred index of 1: own backdrops first,
 // then parent backdrops (second image preferred when present), then the primary image.
 export function getSlideBackdropBlurhash(item: BaseItemDto): string | undefined {

@@ -155,4 +155,23 @@ describe('VersionMenu', () => {
     it('treats closing a closed menu as a no-op', () => {
         expect(() => menu.close()).not.toThrow();
     });
+
+    it('reports opening and closing to onOpenChange, whichever way it closes', () => {
+        const onOpenChange = vi.fn();
+        const watched = new VersionMenu({ onOpenChange });
+
+        watched.close();
+        expect(onOpenChange, 'closing a closed menu reports nothing').not.toHaveBeenCalled();
+
+        watched.open(playButton, VERSIONS, vi.fn());
+        expect(onOpenChange.mock.calls).toEqual([ [ true ] ]);
+
+        pressKey('Escape');
+        expect(onOpenChange.mock.calls).toEqual([ [ true ], [ false ] ]);
+
+        watched.open(playButton, VERSIONS, vi.fn());
+        getOptions(container)[1].click();
+        expect(onOpenChange.mock.calls, `calls: ${JSON.stringify(onOpenChange.mock.calls)}`)
+            .toEqual([ [ true ], [ false ], [ true ], [ false ] ]);
+    });
 });

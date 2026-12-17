@@ -69,29 +69,51 @@ export function getHeroPlayTarget(page) {
     return playStates.get(page)?.target ?? null;
 }
 
-/** Re-renders the play state, e.g. after the target's user data changed. */
-export function renderHeroPlayState(page) {
-    const { target, showEpisodeLabel } = playStates.get(page) ?? { target: null, showEpisodeLabel: false };
+/**
+ * What a Play button for this target says, and its progress line if it can resume.
+ * @param {Object|null} target
+ * @param {boolean} showEpisodeLabel - Name the episode ("Resume S2:E3").
+ * @returns {{title: string, label: string, canResume: boolean, percent: number, progressText: string}}
+ */
+export function getHeroPlayState(target, showEpisodeLabel) {
+    const { title, label } = getPlayLabel(target, showEpisodeLabel, key => globalize.translate(key));
     const episodeLabel = target && showEpisodeLabel ? getEpisodeLabel(target) : '';
     const resumeInfo = target ? getResumeInfo(target.UserData?.PlaybackPositionTicks, target.RunTimeTicks) : null;
 
-    const { title, label } = getPlayLabel(target, showEpisodeLabel, key => globalize.translate(key));
+    if (!resumeInfo) {
+        return { title, label, canResume: false, percent: 0, progressText: '' };
+    }
+
+    const remainingText = globalize.translate('TimeRemainingValue', datetime.getDisplayDuration(resumeInfo.remainingTicks));
+    return {
+        title,
+        label,
+        canResume: true,
+        percent: resumeInfo.percent,
+        progressText: episodeLabel ? `${episodeLabel} · ${remainingText}` : remainingText
+    };
+}
+
+/** Re-renders the play state, e.g. after the target's user data changed. */
+export function renderHeroPlayState(page) {
+    const { target, showEpisodeLabel } = playStates.get(page) ?? { target: null, showEpisodeLabel: false };
+    const state = getHeroPlayState(target, showEpisodeLabel);
+
     const playButton = page.querySelector('.detailHeroPlayButton');
-    playButton.title = title;
-    playButton.querySelector('.detailHeroPlayLabel').textContent = label;
+    playButton.title = state.title;
+    playButton.querySelector('.detailHeroPlayLabel').textContent = state.label;
 
     // Restart only makes sense when there is a position to restart from.
-    page.querySelector('.detailHero .btnReplay').classList.toggle('hide', !resumeInfo);
+    page.querySelector('.detailHero .btnReplay').classList.toggle('hide', !state.canResume);
 
     const progress = page.querySelector('.detailHeroProgress');
-    if (!resumeInfo) {
+    if (!state.canResume) {
         progress.classList.add('hide');
         return;
     }
 
-    const remainingText = globalize.translate('TimeRemainingValue', datetime.getDisplayDuration(resumeInfo.remainingTicks));
-    progress.querySelector('.detailHeroProgressFill').style.width = resumeInfo.percent.toFixed(2) + '%';
-    progress.querySelector('.detailHeroProgressText').textContent = episodeLabel ? `${episodeLabel} · ${remainingText}` : remainingText;
+    progress.querySelector('.detailHeroProgressFill').style.width = state.percent.toFixed(2) + '%';
+    progress.querySelector('.detailHeroProgressText').textContent = state.progressText;
     progress.classList.remove('hide');
 }
 
@@ -152,7 +174,7 @@ function renderHeroTitle(page, item, logoUrl, seriesUrl) {
     }
 }
 
-function getHeroYear(item) {
+export function getHeroYear(item) {
     if (item.Type === 'Series') {
         return getSeriesYears(item);
     }
@@ -160,7 +182,7 @@ function getHeroYear(item) {
     return item.ProductionYear ? String(item.ProductionYear) : '';
 }
 
-function getHeroLength(item) {
+export function getHeroLength(item) {
     // A show's runtime is a per-episode average; its season count says more.
     if (item.Type === 'Series') {
         if (!item.ChildCount) {

@@ -14,8 +14,12 @@ import globalize from 'lib/globalize';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import { appRouter } from 'components/router/appRouter';
 import { playbackManager } from 'components/playback/playbackmanager';
+import { getHeroLength, getHeroPlayState, getHeroYear } from 'components/itemDetails/hero/detailHero';
+import { getHeroGenres } from 'components/itemDetails/hero/detailHeroUtils';
+import { getNextUpEpisode, playWithVersionChoice } from 'components/itemDetails/hero/heroPlayback';
+import VersionMenu from 'components/itemDetails/hero/versionMenu';
 import { getItemBackdropImageUrl } from 'utils/jellyfin-apiclient/backdropImage';
-import datetime from 'scripts/datetime';
+import Events from 'utils/events';
 import { getCarouselPlaylist } from 'scripts/settings/webSettings';
 import * as userSettings from 'scripts/settings/userSettings';
 
@@ -24,7 +28,6 @@ import {
     getBackdropFillSize,
     getSlideBackdropBlurhash,
     getSlideLabel,
-    isFreshCriticRating,
     isNearActiveSlide,
     mergeCarouselItems
 } from './carouselUtils';
@@ -34,7 +37,6 @@ import CarouselProgressBar from './CarouselProgressBar';
 import 'swiper/css';
 // eslint-disable-next-line import/no-unresolved
 import 'swiper/css/effect-fade';
-import 'components/mediainfo/mediainfo.scss';
 import './homeCarousel.scss';
 
 const CAROUSEL_DURATION_MS = 7000;
@@ -140,61 +142,36 @@ function useCarouselItems() {
     return { items, playlistIds };
 }
 
-function getSlideYear(item: BaseItemDto): number | undefined {
-    if (item.PremiereDate) {
-        const year = new Date(item.PremiereDate).getFullYear();
-        if (!Number.isNaN(year)) return year;
-    }
-    return item.ProductionYear ?? undefined;
+/**
+ * What a slide's Play button plays: a show's next episode (null when there is none, so the
+ * show itself plays), otherwise the item re-fetched with its versions and current progress
+ * (the cached slide data can be a day old).
+ */
+function fetchPlayTarget(apiClient: ApiClient, item: BaseItemDto): Promise<BaseItemDto | null> {
+    if (!item.Id) return Promise.resolve(null);
+    if (item.Type === 'Series') return getNextUpEpisode(apiClient, item.Id);
+    return apiClient.getItem(apiClient.getCurrentUserId(), item.Id);
 }
 
-function getSlideDurationText(item: BaseItemDto): string | null {
-    if (item.Type === 'Series') {
-        if (!item.ChildCount) return null;
-        const seasonsLabel = globalize.translate(item.ChildCount === 1 ? 'Season' : 'TypeOptionPluralSeason');
-        return `${item.ChildCount} ${seasonsLabel}`;
-    }
-    if (item.RunTimeTicks) {
-        const endDate = new Date(Date.now() + (item.RunTimeTicks / 10000));
-        return globalize.translate('EndsAtValue', datetime.getDisplayTime(endDate));
-    }
-    return null;
-}
+// Same line as the details page hero: years, rating, length, genres.
+function SlideMeta({ item }: Readonly<{ item: BaseItemDto }>) {
+    const year: string = getHeroYear(item);
+    const length: string = getHeroLength(item);
+    const genres = getHeroGenres(item);
 
-function SlideMetaRow({ item }: Readonly<{ item: BaseItemDto }>) {
-    const year = getSlideYear(item);
-    const durationText = getSlideDurationText(item);
-    const genres = (item.Genres ?? []).slice(0, 3);
+    if (!year && !item.OfficialRating && !length && !genres.length) return null;
 
     return (
-        <>
-            <div className='homeCarouselMetaRow'>
-                {typeof item.CommunityRating === 'number' && (
-                    <span className='homeCarouselMetaItem'>
-                        <span className='material-icons starIcon' aria-hidden>star</span>
-                        {item.CommunityRating.toFixed(1)}
-                    </span>
-                )}
-                {typeof item.CriticRating === 'number' && (
-                    <span
-                        className={
-                            'homeCarouselMetaItem mediaInfoCriticRating '
-                            + (isFreshCriticRating(item.CriticRating) ? 'mediaInfoCriticRatingFresh' : 'mediaInfoCriticRatingRotten')
-                        }
-                    >
-                        {Math.round(item.CriticRating)}%
-                    </span>
-                )}
-                {year && <span className='homeCarouselMetaItem'>{year}</span>}
-                {item.OfficialRating && (
-                    <span className='homeCarouselMetaItem mediaInfoOfficialRating'>{item.OfficialRating}</span>
-                )}
-                {durationText && <span className='homeCarouselMetaItem'>{durationText}</span>}
-            </div>
-            {genres.length > 0 && (
-                <div className='homeCarouselGenres'>{genres.join(' · ')}</div>
+        <div className='detailHeroMeta homeCarouselMeta'>
+            {year && <span className='detailHeroMetaItem'>{year}</span>}
+            {item.OfficialRating && (
+                <span className='detailHeroMetaItem detailHeroRating'>{item.OfficialRating}</span>
             )}
-        </>
+            {length && <span className='detailHeroMetaItem'>{length}</span>}
+            {genres.length > 0 && (
+                <span className='detailHeroMetaItem detailHeroGenres'>{genres.join(' · ')}</span>
+            )}
+        </div>
     );
 }
 
@@ -204,7 +181,9 @@ type CarouselSlideProps = {
     isPlaylistItem: boolean
     isFavorite: boolean
     shouldLoadImage: boolean
-    onPlay: (item: BaseItemDto) => void
+    /** undefined until loaded; null when a show has no next episode. */
+    playTarget: BaseItemDto | null | undefined
+    onPlay: (item: BaseItemDto, button: HTMLElement) => void
     onMore: (item: BaseItemDto) => void
     onToggleFavorite: (item: BaseItemDto, current: boolean) => void
 };
@@ -215,11 +194,15 @@ function CarouselSlideContent({
     isPlaylistItem,
     isFavorite,
     shouldLoadImage,
+    playTarget,
     onPlay,
     onMore,
     onToggleFavorite
 }: Readonly<CarouselSlideProps>) {
-    const handlePlay = useCallback(() => onPlay(item), [onPlay, item]);
+    const handlePlay = useCallback(
+        (e: React.MouseEvent<HTMLButtonElement>) => onPlay(item, e.currentTarget),
+        [onPlay, item]
+    );
     const handleMore = useCallback(() => onMore(item), [onMore, item]);
     const handleFavorite = useCallback(
         () => onToggleFavorite(item, isFavorite),
@@ -268,6 +251,7 @@ function CarouselSlideContent({
         null;
     const favoriteLabel = globalize.translate(isFavorite ? 'Favorite' : 'AddToFavorites');
     const moreLabel = globalize.translate('ButtonMore');
+    const playState = getHeroPlayState(playTarget ?? null, item.Type === 'Series');
 
     return (
         <div className='homeCarouselContainer'>
@@ -293,33 +277,30 @@ function CarouselSlideContent({
                 ) : (
                     <h2 className='homeCarouselTitle'>{item.Name}</h2>
                 )}
-                <SlideMetaRow item={item} />
+                <SlideMeta item={item} />
                 {item.Overview && (
                     <p className='homeCarouselOverview'>{item.Overview}</p>
                 )}
-                <div className='homeCarouselActions'>
-                    <button
-                        type='button'
-                        className='btnMore'
-                        onClick={handleMore}
-                        aria-label={moreLabel}
-                        title={moreLabel}
-                    >
-                        <span className='material-icons' aria-hidden>info_outline</span>
-                    </button>
+                <div className='detailHeroActions homeCarouselActions'>
                     {playbackManager.canPlay(item) && (
-                        <button
-                            type='button'
-                            className='btnPlay'
-                            onClick={handlePlay}
-                        >
-                            <span className='material-icons' aria-hidden>play_arrow</span>
-                            {globalize.translate('Play')}
-                        </button>
+                        // The version menu is inserted after the button; this wrapper keeps
+                        // that foreign node out of the list of children React manages.
+                        <span className='homeCarouselPlayAnchor'>
+                            <button
+                                type='button'
+                                className='emby-button detailHeroPlayButton'
+                                onClick={handlePlay}
+                                title={playState.title}
+                                aria-haspopup='menu'
+                            >
+                                <span className='material-icons' aria-hidden>play_arrow</span>
+                                <span className='detailHeroPlayLabel'>{playState.label}</span>
+                            </button>
+                        </span>
                     )}
                     <button
                         type='button'
-                        className={'btnFavorite' + (isFavorite ? ' btnFavorite-active' : '')}
+                        className={'emby-button detailHeroIconButton btnFavorite' + (isFavorite ? ' btnFavorite-active' : '')}
                         onClick={handleFavorite}
                         aria-label={favoriteLabel}
                         title={favoriteLabel}
@@ -328,25 +309,113 @@ function CarouselSlideContent({
                             {isFavorite ? 'favorite' : 'favorite_border'}
                         </span>
                     </button>
+                    <button
+                        type='button'
+                        className='emby-button detailHeroIconButton'
+                        onClick={handleMore}
+                        aria-label={moreLabel}
+                        title={moreLabel}
+                    >
+                        <span className='material-icons' aria-hidden>info_outline</span>
+                    </button>
                 </div>
+                {playState.canResume && (
+                    <div className='detailHeroProgress'>
+                        <div className='detailHeroProgressBar'>
+                            <div className='detailHeroProgressFill' style={{ width: `${playState.percent.toFixed(2)}%` }} />
+                        </div>
+                        <span className='detailHeroProgressText'>{playState.progressText}</span>
+                    </div>
+                )}
             </div>
         </div>
     );
+}
+
+type PlayTargets = Record<string, BaseItemDto | null>;
+
+/**
+ * Loads the play target of the slides around the active one, so their Play buttons can say
+ * "Resume S2:E1". Forgets them all when playback stops, since progress has changed.
+ */
+function useSlidePlayTargets(apiClient: ApiClient | undefined, items: BaseItemDto[], activeIndex: number) {
+    const [playTargets, setPlayTargets] = useState<PlayTargets>({});
+    const [generation, setGeneration] = useState(0);
+    const requested = useRef(new Set<string>());
+    const latest = useRef<PlayTargets>({});
+    latest.current = playTargets;
+
+    useEffect(() => {
+        const onPlaybackStop = () => {
+            requested.current.clear();
+            setPlayTargets({});
+            setGeneration((value) => value + 1);
+        };
+        Events.on(playbackManager, 'playbackstop', onPlaybackStop);
+        return () => Events.off(playbackManager, 'playbackstop', onPlaybackStop);
+    }, []);
+
+    useEffect(() => {
+        if (!apiClient) return;
+
+        for (const [index, item] of items.entries()) {
+            const itemId = item.Id;
+            if (!itemId || requested.current.has(itemId) || !isNearActiveSlide(index, activeIndex, items.length)) continue;
+
+            requested.current.add(itemId);
+            fetchPlayTarget(apiClient, item).then((target) => {
+                setPlayTargets((prev) => ({ ...prev, [itemId]: target }));
+            }).catch((err: unknown) => {
+                console.error('[HomeCarousel] failed to load play target', err);
+                requested.current.delete(itemId);
+            });
+        }
+    }, [apiClient, items, activeIndex, generation]);
+
+    /** The loaded target, or a fresh fetch when Play is pressed before it arrived. */
+    const resolvePlayTarget = useCallback((item: BaseItemDto): Promise<BaseItemDto | null> => {
+        const loaded = item.Id ? latest.current[item.Id] : undefined;
+        if (loaded !== undefined || !apiClient) return Promise.resolve(loaded ?? null);
+        return fetchPlayTarget(apiClient, item);
+    }, [apiClient]);
+
+    return { playTargets, resolvePlayTarget };
 }
 
 export default function HomeCarousel() {
     const { items, playlistIds } = useCarouselItems();
     const [activeIndex, setActiveIndex] = useState(0);
     const [favoriteOverrides, setFavoriteOverrides] = useState<Record<string, boolean>>({});
+    // While the version menu is open the slide must not change under it.
+    const [menuOpen, setMenuOpen] = useState(false);
+    const [autoplayCycle, setAutoplayCycle] = useState(0);
     const swiperRef = useRef<SwiperType | null>(null);
+    const apiClient = useMemo(() => ServerConnections.currentApiClient(), []);
+    const { playTargets, resolvePlayTarget } = useSlidePlayTargets(apiClient, items, activeIndex);
+
+    const versionMenu = useMemo(() => new VersionMenu({
+        onOpenChange: (open: boolean) => {
+            const autoplay = swiperRef.current?.autoplay;
+            if (open) {
+                autoplay?.stop();
+            } else {
+                autoplay?.start();
+                setAutoplayCycle((value) => value + 1);
+            }
+            setMenuOpen(open);
+        }
+    }), []);
+
+    useEffect(() => () => versionMenu.close(), [versionMenu]);
 
     const onSwiper = useCallback((swiper: SwiperType) => {
         swiperRef.current = swiper;
     }, []);
 
     const onSlideChange = useCallback((swiper: SwiperType) => {
+        versionMenu.close();
         setActiveIndex(swiper.realIndex);
-    }, []);
+    }, [versionMenu]);
 
     const onProgressClick = useCallback((index: number) => {
         swiperRef.current?.slideTo(index);
@@ -360,11 +429,13 @@ export default function HomeCarousel() {
         swiperRef.current?.slideNext();
     }, []);
 
-    const onPlay = useCallback((item: BaseItemDto) => {
-        playbackManager.play({ items: [item] }).catch((err) => {
+    const onPlay = useCallback((item: BaseItemDto, button: HTMLElement) => {
+        resolvePlayTarget(item).then((target) => {
+            playWithVersionChoice(target ?? item, button, versionMenu, true);
+        }).catch((err: unknown) => {
             console.error('[HomeCarousel] play failed', err);
         });
-    }, []);
+    }, [resolvePlayTarget, versionMenu]);
 
     const onMore = useCallback((item: BaseItemDto) => {
         appRouter.showItem(item);
@@ -382,8 +453,6 @@ export default function HomeCarousel() {
             setFavoriteOverrides((prev) => ({ ...prev, [itemId]: current }));
         });
     }, []);
-
-    const apiClient = useMemo(() => ServerConnections.currentApiClient(), []);
 
     if (!items.length || !apiClient) {
         return null;
@@ -410,6 +479,7 @@ export default function HomeCarousel() {
                             isPlaylistItem={item.Id ? playlistIds.has(item.Id) : false}
                             isFavorite={item.Id ? (favoriteOverrides[item.Id] ?? item.UserData?.IsFavorite ?? false) : false}
                             shouldLoadImage={isNearActiveSlide(index, activeIndex, items.length)}
+                            playTarget={item.Id ? playTargets[item.Id] : undefined}
                             onPlay={onPlay}
                             onMore={onMore}
                             onToggleFavorite={onToggleFavorite}
@@ -443,6 +513,8 @@ export default function HomeCarousel() {
                 count={items.length}
                 activeIndex={activeIndex}
                 durationMs={CAROUSEL_DURATION_MS}
+                paused={menuOpen}
+                cycle={autoplayCycle}
                 onSelect={onProgressClick}
             />
         </div>
