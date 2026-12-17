@@ -319,6 +319,13 @@ $hero-play-ends-width: 5.25rem;
     background: $hero-accent;
 }
 
+// The end time on the progress line is for small screens (hero-stacked), where it replaces the
+// Play button's segment. Elsewhere a line with no progress has nothing to show.
+.detailHeroProgressEndsAt,
+.detailHeroProgress-endsOnly {
+    display: none;
+}
+
 .detailHeroOverviewText {
     font-size: 1rem;
     line-height: 1.5;
@@ -468,6 +475,45 @@ $hero-play-ends-width: 5.25rem;
     // Six buttons do not fit a phone row: Play takes the full width, icons go below.
     .detailHeroPlayButton.emby-button {
         flex: 1 0 100%;
+    }
+
+    // No room to spare in Play, and no hover to reveal it: the end time moves to the progress line.
+    .detailHeroPlayButton-endsAt.emby-button {
+        padding-right: 1.6rem;
+
+        > .material-icons,
+        > .detailHeroPlayLabel {
+            transform: none;
+        }
+
+        .detailHeroPlayEnds {
+            display: none;
+        }
+    }
+
+    // One line of text: the bar gives way to it rather than the time breaking in two.
+    .detailHeroProgressLine {
+        white-space: nowrap;
+    }
+
+    .detailHeroProgressBar {
+        min-width: 3rem;
+    }
+
+    .detailHeroProgress-endsOnly {
+        display: flex;
+
+        .detailHeroProgressBar {
+            display: none;
+        }
+    }
+
+    .detailHeroProgressEndsAt:not(:empty) {
+        display: inline;
+    }
+
+    .detailHeroProgressText:not(:empty) + .detailHeroProgressEndsAt::before {
+        content: " · ";
     }
 
     .detailEpisodesList {

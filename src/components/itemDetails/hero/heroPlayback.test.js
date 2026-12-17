@@ -31,6 +31,7 @@ const { playbackManager } = await import('components/playback/playbackmanager');
 const { default: itemHelper } = await import('components/itemHelper');
 const {
     canSelectMediaSource,
+    getDefaultVersionItem,
     getNextUpEpisode,
     openVersionChoice,
     playVersion,
@@ -107,6 +108,37 @@ describe('heroPlayback', () => {
             const apiClient = { getCurrentUserId: () => 'user-1', getNextUpEpisodes: () => Promise.resolve({}) };
 
             await expect(getNextUpEpisode(apiClient, 'series-1')).resolves.toBeNull();
+        });
+    });
+
+    describe('getDefaultVersionItem', () => {
+        const unratedFirst = () => makeMovie({
+            MediaSources: [ { Id: 'unrated', Name: 'Unrated' }, { Id: 'movie-1', Name: 'Theatrical' } ]
+        });
+
+        it('fetches the default version when it is another item, as Play would play it', async () => {
+            const unrated = { Id: 'unrated', RunTimeTicks: 130 * TICKS_PER_MINUTE, UserData: { PlaybackPositionTicks: 34 * TICKS_PER_MINUTE } };
+            getItem.mockResolvedValue(unrated);
+
+            await expect(getDefaultVersionItem(unratedFirst())).resolves.toBe(unrated);
+            expect(getItem).toHaveBeenCalledWith('user-1', 'unrated');
+        });
+
+        it('is null when the item is its own default version', async () => {
+            const movie = makeMovie({
+                MediaSources: [ { Id: 'movie-1', Name: 'Theatrical' }, { Id: 'unrated', Name: 'Unrated' } ]
+            });
+
+            await expect(getDefaultVersionItem(movie)).resolves.toBeNull();
+            expect(getItem).not.toHaveBeenCalled();
+        });
+
+        it('is null with a single version, or when versions cannot be chosen', async () => {
+            await expect(getDefaultVersionItem(makeMovie())).resolves.toBeNull();
+
+            itemHelper.supportsMediaSourceSelection.mockReturnValueOnce(false);
+            await expect(getDefaultVersionItem(unratedFirst()), 'Play then plays the item itself').resolves.toBeNull();
+            expect(getItem).not.toHaveBeenCalled();
         });
     });
 

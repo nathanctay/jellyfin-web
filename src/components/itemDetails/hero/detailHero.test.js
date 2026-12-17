@@ -391,6 +391,46 @@ describe('detailHero', () => {
             expect(isShown()).toBe(false);
         });
 
+        it('describes the display target, while Play keeps the target', () => {
+            const theatrical = makeMovie({ MediaType: 'Video', RunTimeTicks: 109 * TICKS_PER_MINUTE });
+            const unratedView = { ...theatrical, RunTimeTicks: 130 * TICKS_PER_MINUTE, UserData: { PlaybackPositionTicks: 34 * TICKS_PER_MINUTE } };
+            renderDetailHero(page, theatrical, apiClient);
+            setHeroPlayTarget(page, theatrical, { displayTarget: unratedView });
+
+            expect(getHeroPlayTarget(page)).toBe(theatrical);
+            expect(time()).toBe('96m left');
+            expect(page.querySelector('.detailHeroPlayLabel').textContent).toBe('ButtonResume');
+            expect(page.querySelector('.detailHeroProgress').classList.contains('hide')).toBe(false);
+        });
+
+        it('also goes on the progress line, which small screens show instead', () => {
+            const progress = () => page.querySelector('.detailHeroProgress');
+            const lineEndsAt = () => page.querySelector('.detailHeroProgressEndsAt').textContent;
+            const movie = makeMovie({ MediaType: 'Video', RunTimeTicks: 120 * TICKS_PER_MINUTE });
+            renderDetailHero(page, movie, apiClient);
+
+            setHeroPlayTarget(page, movie);
+            expect(lineEndsAt()).toBe('EndsAtValue(120m left)');
+            expect(progress().classList.contains('hide'), 'kept for small screens').toBe(false);
+            expect(progress().classList.contains('detailHeroProgress-endsOnly'), 'no progress yet').toBe(true);
+            expect(page.querySelector('.detailHeroProgressText').textContent).toBe('');
+
+            movie.UserData = { PlaybackPositionTicks: 30 * TICKS_PER_MINUTE };
+            setHeroPlayTarget(page, movie);
+            expect(lineEndsAt()).toBe('EndsAtValue(90m left)');
+            expect(progress().classList.contains('detailHeroProgress-endsOnly')).toBe(false);
+            expect(page.querySelector('.detailHeroProgressText').textContent).toMatch(/^TimeRemainingValue\(/);
+        });
+
+        it('hides the progress line when there is neither progress nor an end time', () => {
+            const movie = makeMovie({ MediaType: 'Video', RunTimeTicks: undefined });
+            renderDetailHero(page, movie, apiClient);
+            setHeroPlayTarget(page, movie);
+
+            expect(page.querySelector('.detailHeroProgress').classList.contains('hide')).toBe(true);
+            expect(page.querySelector('.detailHeroProgressEndsAt').textContent).toBe('');
+        });
+
         it('is worked out afresh when Play is hovered or focused', () => {
             bindDetailHero(page);
             const movie = makeMovie({ MediaType: 'Video' });
