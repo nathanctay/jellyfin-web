@@ -184,6 +184,86 @@ $hero-control-surface-hover: rgba(128, 128, 128, 0.36);
     }
 }
 
+// The end time inside the Play button (detailHero.js adds detailHeroPlayButton-endsAt when there
+// is one). It slides in from the right edge on hover or keyboard focus and pushes the label
+// aside. The button is sized for the open state, so nothing around it moves; both parts only
+// slide, which keeps the motion smooth.
+$hero-play-ends-width: 5.25rem;
+
+.detailHeroPlayEnds {
+    display: none;
+}
+
+.detailHeroPlayButton-endsAt.emby-button {
+    position: relative;
+    overflow: hidden;
+    padding-right: calc(1.6rem + #{$hero-play-ends-width});
+
+    // Centred in the whole button while closed.
+    > .material-icons,
+    > .detailHeroPlayLabel {
+        transform: translateX(calc(#{$hero-play-ends-width} / 2));
+        transition: transform 0.22s ease-out;
+    }
+
+    .detailHeroPlayEnds {
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        width: $hero-play-ends-width;
+        border-left: 1px solid rgba(255, 255, 255, 0.2);
+        background: rgba(0, 0, 0, 0.2);
+        font-size: 0.85rem;
+        line-height: 1.1;
+        white-space: nowrap;
+        transform: translateX(100%);
+        transition: transform 0.22s ease-out;
+    }
+}
+
+@mixin hero-play-ends-open {
+    > .material-icons,
+    > .detailHeroPlayLabel,
+    .detailHeroPlayEnds {
+        transform: none;
+    }
+}
+
+.detailHeroPlayButton-endsAt.emby-button:hover,
+.detailHeroPlayButton-endsAt.emby-button:focus-visible {
+    @include hero-play-ends-open;
+}
+
+// Touch screens cannot hover: keep it open.
+@media (hover: none) {
+    .detailHeroPlayButton-endsAt.emby-button {
+        @include hero-play-ends-open;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .detailHeroPlayButton-endsAt.emby-button {
+        > .material-icons,
+        > .detailHeroPlayLabel,
+        .detailHeroPlayEnds {
+            transition: none;
+        }
+    }
+}
+
+.detailHeroPlayEndsLabel {
+    font-size: 0.68em;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    opacity: 0.8;
+}
+
 .detailHeroIconButton.emby-button {
     display: inline-flex;
     align-items: center;
@@ -237,6 +317,13 @@ $hero-control-surface-hover: rgba(128, 128, 128, 0.36);
 .detailHeroProgressFill {
     height: 100%;
     background: $hero-accent;
+}
+
+// The end time on the progress line is for small screens (hero-stacked), where it replaces the
+// Play button's segment. Elsewhere a line with no progress has nothing to show.
+.detailHeroProgressEndsAt,
+.detailHeroProgress-endsOnly {
+    display: none;
 }
 
 .detailHeroOverviewText {
@@ -388,6 +475,45 @@ $hero-control-surface-hover: rgba(128, 128, 128, 0.36);
     // Six buttons do not fit a phone row: Play takes the full width, icons go below.
     .detailHeroPlayButton.emby-button {
         flex: 1 0 100%;
+    }
+
+    // No room to spare in Play, and no hover to reveal it: the end time moves to the progress line.
+    .detailHeroPlayButton-endsAt.emby-button {
+        padding-right: 1.6rem;
+
+        > .material-icons,
+        > .detailHeroPlayLabel {
+            transform: none;
+        }
+
+        .detailHeroPlayEnds {
+            display: none;
+        }
+    }
+
+    // One line of text: the bar gives way to it rather than the time breaking in two.
+    .detailHeroProgressLine {
+        white-space: nowrap;
+    }
+
+    .detailHeroProgressBar {
+        min-width: 3rem;
+    }
+
+    .detailHeroProgress-endsOnly {
+        display: flex;
+
+        .detailHeroProgressBar {
+            display: none;
+        }
+    }
+
+    .detailHeroProgressEndsAt:not(:empty) {
+        display: inline;
+    }
+
+    .detailHeroProgressText:not(:empty) + .detailHeroProgressEndsAt::before {
+        content: " · ";
     }
 
     .detailEpisodesList {

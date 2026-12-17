@@ -20,6 +20,14 @@ vi.mock('lib/globalize', () => ({
     }
 }));
 
+// Deterministic stand-ins for the clock-based helpers: they report the minutes left to play.
+vi.mock('components/mediainfo/mediainfo', () => ({
+    default: {
+        getEndsAt: vi.fn((item) => (item.MediaType === 'Video' && item.RunTimeTicks ? 'EndsAt' : null)),
+        getEndsAtFromPosition: vi.fn((runTimeTicks, positionTicks) => `${(runTimeTicks - (positionTicks || 0)) / 600_000_000}m left`)
+    }
+}));
+
 vi.mock('utils/dom', () => ({
     default: { getScreenWidth: () => 1920 }
 }));
@@ -29,6 +37,7 @@ vi.mock('utils/jellyfin-apiclient/backdropImage', () => ({
 }));
 
 const { default: imageLoader } = await import('components/images/imageLoader');
+const { default: mediaInfo } = await import('components/mediainfo/mediainfo');
 const { getItemBackdropImageUrl } = await import('utils/jellyfin-apiclient/backdropImage');
 const {
     bindDetailHero,
@@ -337,6 +346,102 @@ describe('detailHero', () => {
 
         it('has no target before one is set', () => {
             expect(getHeroPlayTarget(page)).toBeNull();
+        });
+    });
+    describe('ends at, in the Play button', () => {
+        const playButton = () => page.querySelector('.detailHeroPlayButton');
+        const time = () => page.querySelector('.detailHeroPlayEndsTime').textContent;
+        const isShown = () => playButton().classList.contains('detailHeroPlayButton-endsAt');
+
+        it('gives the end time of a movie, counting from the resume point', () => {
+            const movie = makeMovie({ MediaType: 'Video', RunTimeTicks: 120 * TICKS_PER_MINUTE });
+            renderDetailHero(page, movie, apiClient);
+            setHeroPlayTarget(page, movie);
+
+            expect(isShown()).toBe(true);
+            expect(time()).toBe('120m left');
+
+            movie.UserData = { PlaybackPositionTicks: 30 * TICKS_PER_MINUTE };
+            setHeroPlayTarget(page, movie);
+            expect(time()).toBe('90m left');
+        });
+
+        it('stays out of the movie\'s info line', () => {
+            const movie = makeMovie({ MediaType: 'Video' });
+            renderDetailHero(page, movie, apiClient);
+            setHeroPlayTarget(page, movie);
+
+            expect(page.querySelector('.detailHeroMeta').textContent).not.toContain('left');
+        });
+
+        it('is left out when there is no end to give', () => {
+            const movie = makeMovie({ MediaType: 'Video', RunTimeTicks: undefined });
+            renderDetailHero(page, movie, apiClient);
+            setHeroPlayTarget(page, movie);
+
+            expect(isShown()).toBe(false);
+            expect(time()).toBe('');
+        });
+
+        it('is left off a show, whose Play button is about an episode', () => {
+            const show = { Id: 's1', Name: 'Halt and Catch Fire', Type: 'Series', ProductionYear: 2014, ChildCount: 4 };
+            renderDetailHero(page, show, apiClient);
+            setHeroPlayTarget(page, { Id: 'e1', Type: 'Episode', MediaType: 'Video', IndexNumber: 1, RunTimeTicks: 40 * TICKS_PER_MINUTE }, { showEpisodeLabel: true });
+
+            expect(isShown()).toBe(false);
+        });
+
+        it('describes the display target, while Play keeps the target', () => {
+            const theatrical = makeMovie({ MediaType: 'Video', RunTimeTicks: 109 * TICKS_PER_MINUTE });
+            const unratedView = { ...theatrical, RunTimeTicks: 130 * TICKS_PER_MINUTE, UserData: { PlaybackPositionTicks: 34 * TICKS_PER_MINUTE } };
+            renderDetailHero(page, theatrical, apiClient);
+            setHeroPlayTarget(page, theatrical, { displayTarget: unratedView });
+
+            expect(getHeroPlayTarget(page)).toBe(theatrical);
+            expect(time()).toBe('96m left');
+            expect(page.querySelector('.detailHeroPlayLabel').textContent).toBe('ButtonResume');
+            expect(page.querySelector('.detailHeroProgress').classList.contains('hide')).toBe(false);
+        });
+
+        it('also goes on the progress line, which small screens show instead', () => {
+            const progress = () => page.querySelector('.detailHeroProgress');
+            const lineEndsAt = () => page.querySelector('.detailHeroProgressEndsAt').textContent;
+            const movie = makeMovie({ MediaType: 'Video', RunTimeTicks: 120 * TICKS_PER_MINUTE });
+            renderDetailHero(page, movie, apiClient);
+
+            setHeroPlayTarget(page, movie);
+            expect(lineEndsAt()).toBe('EndsAtValue(120m left)');
+            expect(progress().classList.contains('hide'), 'kept for small screens').toBe(false);
+            expect(progress().classList.contains('detailHeroProgress-endsOnly'), 'no progress yet').toBe(true);
+            expect(page.querySelector('.detailHeroProgressText').textContent).toBe('');
+
+            movie.UserData = { PlaybackPositionTicks: 30 * TICKS_PER_MINUTE };
+            setHeroPlayTarget(page, movie);
+            expect(lineEndsAt()).toBe('EndsAtValue(90m left)');
+            expect(progress().classList.contains('detailHeroProgress-endsOnly')).toBe(false);
+            expect(page.querySelector('.detailHeroProgressText').textContent).toMatch(/^TimeRemainingValue\(/);
+        });
+
+        it('hides the progress line when there is neither progress nor an end time', () => {
+            const movie = makeMovie({ MediaType: 'Video', RunTimeTicks: undefined });
+            renderDetailHero(page, movie, apiClient);
+            setHeroPlayTarget(page, movie);
+
+            expect(page.querySelector('.detailHeroProgress').classList.contains('hide')).toBe(true);
+            expect(page.querySelector('.detailHeroProgressEndsAt').textContent).toBe('');
+        });
+
+        it('is worked out afresh when Play is hovered or focused', () => {
+            bindDetailHero(page);
+            const movie = makeMovie({ MediaType: 'Video' });
+            renderDetailHero(page, movie, apiClient);
+            setHeroPlayTarget(page, movie);
+            mediaInfo.getEndsAtFromPosition.mockClear();
+
+            playButton().dispatchEvent(new Event('pointerenter'));
+            playButton().dispatchEvent(new Event('focus'));
+
+            expect(mediaInfo.getEndsAtFromPosition).toHaveBeenCalledTimes(2);
         });
     });
 });

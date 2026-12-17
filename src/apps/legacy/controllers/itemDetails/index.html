@@ -19,6 +19,10 @@
                 <button is="emby-button" type="button" class="btnPlay hide detailHeroPlayButton" title="${Play}" data-action="resume" aria-haspopup="menu" aria-expanded="false">
                     <span class="material-icons play_arrow" aria-hidden="true"></span>
                     <span class="detailHeroPlayLabel">${Play}</span>
+                    <span class="detailHeroPlayEnds">
+                        <span class="detailHeroPlayEndsLabel">${Ends}</span>
+                        <span class="detailHeroPlayEndsTime"></span>
+                    </span>
                 </button>
 
                 <button is="emby-button" type="button" class="btnReplay hide detailHeroIconButton" title="${PlayFromBeginning}" data-action="play" aria-haspopup="menu" aria-expanded="false">
@@ -55,7 +59,10 @@
                 <div class="detailHeroProgressBar">
                     <div class="detailHeroProgressFill"></div>
                 </div>
-                <span class="detailHeroProgressText"></span>
+                <span class="detailHeroProgressLine">
+                    <span class="detailHeroProgressText"></span>
+                    <span class="detailHeroProgressEndsAt"></span>
+                </span>
             </div>
 
             <div class="detailHeroOverview hide">

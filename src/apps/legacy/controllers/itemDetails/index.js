@@ -32,7 +32,7 @@ import {
     setHeroPlayTarget
 } from 'components/itemDetails/hero/detailHero';
 import { isHeroLayoutItem, pickDefaultSeasonId } from 'components/itemDetails/hero/detailHeroUtils';
-import { canSelectMediaSource, getNextUpEpisode, playWithVersionChoice } from 'components/itemDetails/hero/heroPlayback';
+import { canSelectMediaSource, getDefaultVersionItem, getNextUpEpisode, playWithVersionChoice } from 'components/itemDetails/hero/heroPlayback';
 import SeriesEpisodes from 'components/itemDetails/hero/seriesEpisodes';
 import VersionMenu from 'components/itemDetails/hero/versionMenu';
 import { playbackManager } from 'components/playback/playbackmanager';
@@ -654,7 +654,7 @@ function reloadFromItem(instance, page, params, item, user) {
             setHeroPlayTarget(page, null, { showEpisodeLabel: true });
             loadSeriesHero(instance, page, item, apiClient, instance._requestedSeasonId);
         } else {
-            setHeroPlayTarget(page, item);
+            setHeroPlayTargetByDefaultVersion(instance, page, item, item);
         }
     } else {
         // Start rendering the artwork first
@@ -776,6 +776,31 @@ function isCurrentHeroItem(instance, item) {
     return instance._heroItemId === item.Id;
 }
 
+/**
+ * Points the hero's Play button at target, and has it describe target's default version: the
+ * one Play picks, which is not always target itself (e.g. an unrated cut listed first). Until
+ * that version is loaded, and if it cannot be, the button describes target.
+ */
+function setHeroPlayTargetByDefaultVersion(instance, page, pageItem, target, options = {}) {
+    setHeroPlayTarget(page, target, options);
+    if (!target) {
+        return;
+    }
+
+    getDefaultVersionItem(target).then(version => {
+        if (!version || !isCurrentHeroItem(instance, pageItem) || getHeroPlayTarget(page) !== target) {
+            return;
+        }
+
+        setHeroPlayTarget(page, target, {
+            ...options,
+            displayTarget: { ...target, RunTimeTicks: version.RunTimeTicks, UserData: version.UserData }
+        });
+    }).catch(err => {
+        console.error('[ItemDetails] failed to load the default version, describing the item itself', target.Id, err);
+    });
+}
+
 /** Loads a show's seasons and next episode, then fills the hero's Play button and the episode list. */
 function loadSeriesHero(instance, page, series, apiClient, requestedSeasonId) {
     return Promise.all([
@@ -787,7 +812,7 @@ function loadSeriesHero(instance, page, series, apiClient, requestedSeasonId) {
         }
 
         const seasons = seasonsResult.Items || [];
-        setHeroPlayTarget(page, nextUpEpisode, { showEpisodeLabel: true });
+        setHeroPlayTargetByDefaultVersion(instance, page, series, nextUpEpisode, { showEpisodeLabel: true });
         return instance._seriesEpisodes.render(apiClient, series, seasons, pickDefaultSeasonId(seasons, requestedSeasonId, nextUpEpisode));
     }).catch(err => {
         console.error('[ItemDetails] failed to load seasons or next up for series', series.Id, err);
@@ -798,7 +823,7 @@ function loadSeriesHero(instance, page, series, apiClient, requestedSeasonId) {
 function refreshSeriesPlayTarget(instance, page, series, apiClient) {
     return getNextUpEpisode(apiClient, series.Id).then(nextUpEpisode => {
         if (isCurrentHeroItem(instance, series)) {
-            setHeroPlayTarget(page, nextUpEpisode, { showEpisodeLabel: true });
+            setHeroPlayTargetByDefaultVersion(instance, page, series, nextUpEpisode, { showEpisodeLabel: true });
         }
     }).catch(err => {
         console.error('[ItemDetails] failed to refresh next up for series', series.Id, err);

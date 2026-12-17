@@ -3,6 +3,7 @@ import escapeHtml from 'escape-html';
 import markdownIt from 'markdown-it';
 
 import imageLoader from 'components/images/imageLoader';
+import mediaInfo from 'components/mediainfo/mediainfo';
 import globalize from 'lib/globalize';
 import datetime from 'scripts/datetime';
 import dom from 'utils/dom';
@@ -38,6 +39,12 @@ export function bindDetailHero(page) {
         const isClamped = overview.classList.toggle(OVERVIEW_CLAMP_CLASS);
         this.textContent = globalize.translate(isClamped ? 'ShowMore' : 'ShowLess');
     });
+
+    // The end time shows when Play is hovered or focused, so work it out afresh then:
+    // the page may have been open a while.
+    const playButton = page.querySelector('.detailHeroPlayButton');
+    playButton.addEventListener('pointerenter', () => renderHeroEndsAt(page));
+    playButton.addEventListener('focus', () => renderHeroEndsAt(page));
 }
 
 /**
@@ -55,13 +62,20 @@ export function renderDetailHero(page, item, apiClient, options = {}) {
 }
 
 /**
- * Sets what the Play button plays and renders its label, restart button and progress.
+ * Sets what the Play button plays and renders its label, restart button, progress and end time.
  * @param {HTMLElement} page
  * @param {Object|null} target - Item to play; null leaves Play on the page item without progress.
- * @param {{showEpisodeLabel?: boolean}} [options] - Name the episode in the label ("Resume S2:E3").
+ * @param {{showEpisodeLabel?: boolean, displayTarget?: Object}} [options]
+ *   showEpisodeLabel: name the episode in the label ("Resume S2:E3").
+ *   displayTarget: what the label, progress and end time describe, when not the target itself,
+ *   e.g. the target with its default version's runtime and progress.
  */
 export function setHeroPlayTarget(page, target, options = {}) {
-    playStates.set(page, { target, showEpisodeLabel: !!options.showEpisodeLabel });
+    playStates.set(page, {
+        target,
+        displayTarget: options.displayTarget ?? target,
+        showEpisodeLabel: !!options.showEpisodeLabel
+    });
     renderHeroPlayState(page);
 }
 
@@ -96,8 +110,8 @@ export function getHeroPlayState(target, showEpisodeLabel) {
 
 /** Re-renders the play state, e.g. after the target's user data changed. */
 export function renderHeroPlayState(page) {
-    const { target, showEpisodeLabel } = playStates.get(page) ?? { target: null, showEpisodeLabel: false };
-    const state = getHeroPlayState(target, showEpisodeLabel);
+    const { displayTarget, showEpisodeLabel } = playStates.get(page) ?? { displayTarget: null, showEpisodeLabel: false };
+    const state = getHeroPlayState(displayTarget, showEpisodeLabel);
 
     const playButton = page.querySelector('.detailHeroPlayButton');
     playButton.title = state.title;
@@ -106,15 +120,43 @@ export function renderHeroPlayState(page) {
     // Restart only makes sense when there is a position to restart from.
     page.querySelector('.detailHero .btnReplay').classList.toggle('hide', !state.canResume);
 
-    const progress = page.querySelector('.detailHeroProgress');
-    if (!state.canResume) {
-        progress.classList.add('hide');
-        return;
-    }
+    const hasEndsAt = renderHeroEndsAt(page);
 
+    // Something not started has no progress, but on small screens the line still gives its end
+    // time (detailHero.scss shows it there, in place of the Play button's segment).
+    const progress = page.querySelector('.detailHeroProgress');
+    progress.classList.toggle('hide', !state.canResume && !hasEndsAt);
+    progress.classList.toggle('detailHeroProgress-endsOnly', !state.canResume);
     progress.querySelector('.detailHeroProgressFill').style.width = state.percent.toFixed(2) + '%';
     progress.querySelector('.detailHeroProgressText').textContent = state.progressText;
-    progress.classList.remove('hide');
+}
+
+/**
+ * When the Play target would end if started now: in the Play button's segment that slides in
+ * on hover, and in the progress line, which small screens show instead. Movies and episodes
+ * only: on a show (whose target is the next episode) it would read as being about the show.
+ * @returns {boolean} Whether there is an end time.
+ */
+function renderHeroEndsAt(page) {
+    const { displayTarget, showEpisodeLabel } = playStates.get(page) ?? { displayTarget: null, showEpisodeLabel: false };
+    const time = displayTarget && !showEpisodeLabel ? getEndsAtTime(displayTarget) : null;
+
+    const playButton = page.querySelector('.detailHeroPlayButton');
+    playButton.querySelector('.detailHeroPlayEndsTime').textContent = time ?? '';
+    playButton.classList.toggle('detailHeroPlayButton-endsAt', !!time);
+
+    page.querySelector('.detailHeroProgressEndsAt').textContent = time ? globalize.translate('EndsAtValue', time) : '';
+    return !!time;
+}
+
+/** "10:42 PM", counting from the resume point; null when there is no end to give. */
+function getEndsAtTime(target) {
+    // getEndsAt decides whether there is one: a video with a runtime that is not a live program.
+    if (!mediaInfo.getEndsAt(target)) {
+        return null;
+    }
+
+    return mediaInfo.getEndsAtFromPosition(target.RunTimeTicks, target.UserData?.PlaybackPositionTicks, 1, false);
 }
 
 function renderHeroBackdrop(page, item, apiClient) {
