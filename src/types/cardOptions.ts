@@ -84,6 +84,8 @@ export interface CardOptions {
     playlistId?: string | null;
     defaultCardImageIcon?: string;
     disableHoverMenu?: boolean;
+    /** Leave out the hover Play button's caption, for rows whose cards already say what it would. */
+    hidePlayCaption?: boolean;
     disableIndicators?: boolean;
     showGroupCount?: boolean;
     containerClass?: string;

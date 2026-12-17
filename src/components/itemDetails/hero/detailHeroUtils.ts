@@ -144,3 +144,26 @@ export function describeVersion(source: MediaSourceInfo, formatters: VersionForm
         detail: detailParts.join(' · ')
     };
 }
+
+export interface PlayLabel {
+    /** The verb alone ("Resume"/"Play"), for tooltips. */
+    title: string
+    /** With the episode named when asked: "Resume S2:E3". */
+    label: string
+}
+
+/**
+ * What a Play button for this target says. Shared by the details page hero and the cards'
+ * hover Play so both word it the same way.
+ */
+export function getPlayLabel(
+    target: BaseItemDto | null | undefined,
+    showEpisodeLabel: boolean,
+    translate: (key: string) => string
+): PlayLabel {
+    const episodeLabel = target && showEpisodeLabel ? getEpisodeLabel(target) : '';
+    const resumeInfo = target ? getResumeInfo(target.UserData?.PlaybackPositionTicks, target.RunTimeTicks) : null;
+    const title = translate(resumeInfo ? 'ButtonResume' : 'Play');
+
+    return { title, label: episodeLabel ? `${title} ${episodeLabel}` : title };
+}

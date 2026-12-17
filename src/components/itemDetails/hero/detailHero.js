@@ -8,7 +8,7 @@ import datetime from 'scripts/datetime';
 import dom from 'utils/dom';
 import { getItemBackdropImageUrl } from 'utils/jellyfin-apiclient/backdropImage';
 
-import { getEpisodeLabel, getHeroGenres, getResumeInfo, getSeriesYears } from './detailHeroUtils';
+import { getEpisodeLabel, getHeroGenres, getPlayLabel, getResumeInfo, getSeriesYears } from './detailHeroUtils';
 
 import './detailHero.scss';
 
@@ -75,10 +75,10 @@ export function renderHeroPlayState(page) {
     const episodeLabel = target && showEpisodeLabel ? getEpisodeLabel(target) : '';
     const resumeInfo = target ? getResumeInfo(target.UserData?.PlaybackPositionTicks, target.RunTimeTicks) : null;
 
-    const playLabel = globalize.translate(resumeInfo ? 'ButtonResume' : 'Play');
+    const { title, label } = getPlayLabel(target, showEpisodeLabel, key => globalize.translate(key));
     const playButton = page.querySelector('.detailHeroPlayButton');
-    playButton.title = playLabel;
-    playButton.querySelector('.detailHeroPlayLabel').textContent = episodeLabel ? `${playLabel} ${episodeLabel}` : playLabel;
+    playButton.title = title;
+    playButton.querySelector('.detailHeroPlayLabel').textContent = label;
 
     // Restart only makes sense when there is a position to restart from.
     page.querySelector('.detailHero .btnReplay').classList.toggle('hide', !resumeInfo);
