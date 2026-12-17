@@ -58,6 +58,8 @@ function getContinueWatchingHtmlFn(
             lazy: true,
             showDetailsMenu: true,
             overlayPlayButton: true,
+            // The text under each card already gives the time remaining.
+            hidePlayCaption: true,
             context: 'home',
             centerText: true,
             allowBottomPadding: false,

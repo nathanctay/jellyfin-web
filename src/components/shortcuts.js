@@ -8,6 +8,7 @@ import { ItemAction } from 'constants/itemAction';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import Events from 'utils/events';
 
+import { playFromCard } from './cardbuilder/cardPlay';
 import { playbackManager } from './playback/playbackmanager';
 import inputManager from '../scripts/inputManager';
 import { appRouter } from './router/appRouter';
@@ -216,6 +217,25 @@ function showPlayMenu(card, target) {
     });
 }
 
+function playFromShortcut(card, item, playableItemId, sortParentId) {
+    const startPositionTicks = parseInt(card.getAttribute('data-positionticks') || '0', 10);
+    const sortValues = userSettings.getSortValuesLegacy(sortParentId, 'SortName');
+
+    if (playbackManager.canPlay(item)) {
+        playbackManager.play({
+            ids: [playableItemId],
+            startPositionTicks: startPositionTicks,
+            serverId: item.ServerId,
+            queryOptions: {
+                SortBy: sortValues.sortBy,
+                SortOrder: sortValues.sortOrder
+            }
+        });
+    } else {
+        console.warn('Unable to play item', item);
+    }
+}
+
 function executeAction(card, target, action) {
     target = target || card;
 
@@ -259,22 +279,15 @@ function executeAction(card, target, action) {
             break;
         case ItemAction.Play:
         case ItemAction.Resume: {
-            const startPositionTicks = parseInt(card.getAttribute('data-positionticks') || '0', 10);
-            const sortValues = userSettings.getSortValuesLegacy(sortParentId, 'SortName');
+            const playAsBefore = () => playFromShortcut(card, item, playableItemId, sortParentId);
 
-            if (playbackManager.canPlay(item)) {
-                playbackManager.play({
-                    ids: [playableItemId],
-                    startPositionTicks: startPositionTicks,
-                    serverId: serverId,
-                    queryOptions: {
-                        SortBy: sortValues.sortBy,
-                        SortOrder: sortValues.sortOrder
-                    }
-                });
-            } else {
-                console.warn('Unable to play item', item);
+            // Resume (the cards' hover Play) plays like the details page: a show's next
+            // episode, and a choice of versions.
+            if (action === ItemAction.Resume && playFromCard(card, target, playAsBefore)) {
+                break;
             }
+
+            playAsBefore();
             break;
         }
         case ItemAction.Queue:

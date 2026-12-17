@@ -5,6 +5,7 @@ import {
     describeVersion,
     getEpisodeLabel,
     getHeroGenres,
+    getPlayLabel,
     getResumeInfo,
     getSelectableVersions,
     getSeriesYears,
@@ -194,5 +195,23 @@ describe('pickDefaultSeasonId', () => {
     it('uses specials when they are all there is, and null for no seasons', () => {
         expect(pickDefaultSeasonId([{ Id: 'specials', IndexNumber: 0 }])).toBe('specials');
         expect(pickDefaultSeasonId([])).toBeNull();
+    });
+});
+
+describe('getPlayLabel', () => {
+    const translate = (key: string) => key;
+    const episode = { Type: 'Episode' as const, ParentIndexNumber: 2, IndexNumber: 1, RunTimeTicks: 43 * TICKS_PER_MINUTE };
+
+    it('says Resume, with the episode named when asked, when there is a position', () => {
+        const started = { ...episode, UserData: { Key: 'k', PlaybackPositionTicks: 26 * TICKS_PER_MINUTE } };
+
+        expect(getPlayLabel(started, true, translate)).toEqual({ title: 'ButtonResume', label: 'ButtonResume S2:E1' });
+        expect(getPlayLabel(started, false, translate)).toEqual({ title: 'ButtonResume', label: 'ButtonResume' });
+    });
+
+    it('says Play for something not started, or no target at all', () => {
+        expect(getPlayLabel({ ...episode, UserData: { Key: 'k', PlaybackPositionTicks: 0 } }, true, translate))
+            .toEqual({ title: 'Play', label: 'Play S2:E1' });
+        expect(getPlayLabel(null, true, translate)).toEqual({ title: 'Play', label: 'Play' });
     });
 });

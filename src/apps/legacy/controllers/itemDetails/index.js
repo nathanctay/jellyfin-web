@@ -31,7 +31,8 @@ import {
     setHeroLayout,
     setHeroPlayTarget
 } from 'components/itemDetails/hero/detailHero';
-import { describeVersion, getSelectableVersions, isHeroLayoutItem, pickDefaultSeasonId } from 'components/itemDetails/hero/detailHeroUtils';
+import { isHeroLayoutItem, pickDefaultSeasonId } from 'components/itemDetails/hero/detailHeroUtils';
+import { canSelectMediaSource, getNextUpEpisode, playWithVersionChoice } from 'components/itemDetails/hero/heroPlayback';
 import SeriesEpisodes from 'components/itemDetails/hero/seriesEpisodes';
 import VersionMenu from 'components/itemDetails/hero/versionMenu';
 import { playbackManager } from 'components/playback/playbackmanager';
@@ -207,13 +208,6 @@ function renderSeriesTimerEditor(page, item, apiClient, user) {
 
     page.querySelector('#seriesTimerScheduleSection').classList.add('hide');
     hideAll(page, 'btnCancelSeriesTimer');
-}
-
-function canSelectMediaSource(item) {
-    return !!item.MediaSources
-        && itemHelper.supportsMediaSourceSelection(item)
-        && playbackManager.getSupportedCommands().indexOf('PlayMediaSource') !== -1
-        && playbackManager.canPlay(item);
 }
 
 function renderTrackSelections(page, instance, item, forceReload) {
@@ -777,17 +771,6 @@ function reloadFromItem(instance, page, params, item, user) {
 }
 
 const SEASON_FIELDS = 'ItemCounts,PrimaryImageAspectRatio,CanDelete,MediaSourceCount';
-
-/** The episode a show's Play button continues with, or null when there is none. */
-function getNextUpEpisode(apiClient, seriesId) {
-    return apiClient.getNextUpEpisodes({
-        SeriesId: seriesId,
-        UserId: apiClient.getCurrentUserId(),
-        Limit: 1,
-        Fields: 'MediaSources,MediaSourceCount',
-        EnableTotalRecordCount: false
-    }).then(result => result.Items?.[0] ?? null);
-}
 
 function isCurrentHeroItem(instance, item) {
     return instance._heroItemId === item.Id;
@@ -2244,60 +2227,10 @@ export default function (view, params) {
         return mode === ItemAction.Resume ? (item.UserData?.PlaybackPositionTicks || 0) : 0;
     }
 
-    /**
-     * Plays one version of the current item without explicit track indexes, so the
-     * player applies the user's audio and subtitle preferences to that version.
-     */
-    function playHeroVersion(item, mediaSourceId, mode) {
-        const playVersion = (startPositionTicks) => playbackManager.play({
-            items: [item],
-            mediaSourceId,
-            startPositionTicks
-        });
-
-        // Alternate versions are items of their own; resume from that version's progress.
-        if (mode !== ItemAction.Resume || !mediaSourceId || mediaSourceId === item.Id) {
-            playVersion(getResumePosition(item, mode));
-            return;
-        }
-
-        const apiClient = ServerConnections.getApiClient(item.ServerId);
-        apiClient.getItem(apiClient.getCurrentUserId(), mediaSourceId).then(function (versionItem) {
-            playVersion(getResumePosition(versionItem, mode));
-        }).catch(function (err) {
-            console.error('[ItemDetails] failed to load version progress, playing from the start', err);
-            playVersion(0);
-        });
-    }
-
     function onHeroPlay(button, mode) {
-        const versionMenu = self._versionMenu;
         // A show plays its next episode; without one, the show itself (from the start).
         const item = getHeroPlayTarget(view) || currentItem;
-        const versions = getSelectableVersions(item, canSelectMediaSource(item));
-
-        if (versions.length < 2) {
-            versionMenu.close();
-            playHeroVersion(item, versions[0]?.Id, mode);
-            return;
-        }
-
-        // Pressing the same button again skips the choice and plays the default version.
-        if (versionMenu.isOpenFor(button)) {
-            versionMenu.close();
-            playHeroVersion(item, versions[0].Id, mode);
-            return;
-        }
-
-        const options = versions.map(source => describeVersion(source, {
-            getResolutionText: mediaInfo.getResolutionText,
-            formatDuration: datetime.getDisplayDuration
-        }));
-
-        versionMenu.open(button, options, versionId => playHeroVersion(item, versionId, mode), {
-            title: globalize.translate('HeaderSelectVersion'),
-            defaultLabel: globalize.translate('Default')
-        });
+        playWithVersionChoice(item, button, self._versionMenu, mode === ItemAction.Resume);
     }
 
     function playCurrentItem(button, mode) {

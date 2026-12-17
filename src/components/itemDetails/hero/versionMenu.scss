@@ -1,0 +1,75 @@
+// Dropdown of an item's versions (versionMenu.js), used by the details page hero and cards.
+// Same accent and corner radius as the hero, so the two read as one design.
+$menu-accent: #00a4dc;
+$menu-radius: 4px;
+
+.detailVersionMenu {
+    position: absolute;
+    top: calc(100% + 0.5rem);
+    z-index: 10;
+    min-width: 18rem;
+    max-width: min(26rem, 90vw);
+    padding: 0.4rem;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 6px;
+    background: #1c1c1c;
+    color: #fff;
+    box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.5);
+}
+
+.detailVersionMenuTitle {
+    padding: 0.5rem 0.75rem 0.35rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    opacity: 0.6;
+}
+
+.detailVersionMenuItem {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    width: 100%;
+    padding: 0.6rem 0.75rem;
+    border: 0;
+    border-radius: $menu-radius;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+
+    &:hover,
+    &:focus {
+        outline: none;
+        background: rgba(255, 255, 255, 0.1);
+    }
+
+    &:focus-visible {
+        outline: 2px solid $menu-accent;
+        outline-offset: -2px;
+    }
+}
+
+.detailVersionMenuName {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 600;
+}
+
+.detailVersionMenuBadge {
+    padding: 0 0.35rem;
+    border-radius: 3px;
+    background: $menu-accent;
+    font-size: 0.7rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.detailVersionMenuDetail {
+    margin-top: 0.15rem;
+    font-size: 0.85rem;
+    opacity: 0.7;
+}

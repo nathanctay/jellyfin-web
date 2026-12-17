@@ -1,5 +1,7 @@
 import escapeHtml from 'escape-html';
 
+import './versionMenu.scss';
+
 /** Keys that dismiss the menu. TV remotes and gamepads report "back" as one of the latter. */
 const DISMISS_KEYS = new Set(['Escape', 'Backspace', 'BrowserBack', 'GoBack']);
 
@@ -37,7 +39,6 @@ export default class VersionMenu {
         menu.className = 'detailVersionMenu';
         menu.setAttribute('role', 'menu');
         menu.innerHTML = getMenuHtml(versions, labels);
-        menu.style.left = anchor.offsetLeft + 'px';
 
         menu.addEventListener('click', (e) => {
             const option = e.target.closest('.detailVersionMenuItem');
@@ -50,7 +51,7 @@ export default class VersionMenu {
             onSelect(versionId);
         });
 
-        anchor.insertAdjacentElement('afterend', menu);
+        placeMenu(menu, anchor, !!labels.floating);
         anchor.setAttribute('aria-expanded', 'true');
 
         this.menu = menu;
@@ -111,6 +112,36 @@ export default class VersionMenu {
             (currentIndex + step + options.length) % options.length;
         options[nextIndex].focus();
     }
+}
+
+/** Space kept between the menu, its anchor and the window edges, in pixels. */
+const FLOATING_GAP_PX = 8;
+
+/**
+ * Inline (the default): right after the anchor, positioned against the anchor's offset parent.
+ * Floating (open()'s `floating` option): on the page body at the anchor's position, for anchors
+ * inside something that clips, like a card. It opens upward when there is no room below.
+ */
+function placeMenu(menu, anchor, floating) {
+    if (!floating) {
+        menu.style.left = anchor.offsetLeft + 'px';
+        anchor.insertAdjacentElement('afterend', menu);
+        return;
+    }
+
+    // Above cards and rows; set here rather than in versionMenu.scss, which the inline menu shares.
+    menu.style.zIndex = '1000';
+    document.body.appendChild(menu);
+
+    const rect = anchor.getBoundingClientRect();
+    const left = Math.max(FLOATING_GAP_PX, Math.min(rect.left, window.innerWidth - menu.offsetWidth - FLOATING_GAP_PX));
+    const fitsBelow = rect.bottom + FLOATING_GAP_PX + menu.offsetHeight <= window.innerHeight;
+    const top = fitsBelow ?
+        rect.bottom + FLOATING_GAP_PX :
+        Math.max(FLOATING_GAP_PX, rect.top - FLOATING_GAP_PX - menu.offsetHeight);
+
+    menu.style.left = (left + window.scrollX) + 'px';
+    menu.style.top = (top + window.scrollY) + 'px';
 }
 
 function getMenuHtml(versions, labels) {

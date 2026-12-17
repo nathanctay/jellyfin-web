@@ -1,7 +1,6 @@
 import React, { type FC } from 'react';
 import Box from '@mui/material/Box';
 import ButtonGroup from '@mui/material/ButtonGroup';
-import classNames from 'classnames';
 
 import { appRouter } from 'components/router/appRouter';
 import itemHelper from 'components/itemHelper';
@@ -10,7 +9,7 @@ import { ItemAction } from 'constants/itemAction';
 import PlayedButton from 'elements/emby-playstatebutton/PlayedButton';
 import FavoriteButton from 'elements/emby-ratingbutton/FavoriteButton';
 
-import PlayArrowIconButton from '../../common/PlayArrowIconButton';
+import CardPlayButton from './CardPlayButton';
 import MoreVertIconButton from '../../common/MoreVertIconButton';
 
 import type { ItemDto } from 'types/base/models/item-dto';
@@ -33,10 +32,6 @@ const CardHoverMenu: FC<CardHoverMenuProps> = ({
     const btnCssClass =
         'paper-icon-button-light cardOverlayButton cardOverlayButton-hover itemAction';
 
-    const centerPlayButtonClass = classNames(
-        btnCssClass,
-        'cardOverlayFab-primary'
-    );
     const { IsFavorite, Played } = item.UserData ?? {};
 
     return (
@@ -51,11 +46,7 @@ const CardHoverMenu: FC<CardHoverMenuProps> = ({
             ></a>
 
             {playbackManager.canPlay(item) && (
-                <PlayArrowIconButton
-                    className={centerPlayButtonClass}
-                    action={ItemAction.Play}
-                    title='Play'
-                />
+                <CardPlayButton item={item} />
             )}
 
             <ButtonGroup className='cardOverlayButton-br flex'>
