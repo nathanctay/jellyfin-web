@@ -20,6 +20,14 @@ vi.mock('lib/globalize', () => ({
     }
 }));
 
+// Deterministic stand-ins for the clock-based helpers: they report the minutes left to play.
+vi.mock('components/mediainfo/mediainfo', () => ({
+    default: {
+        getEndsAt: vi.fn((item) => (item.MediaType === 'Video' && item.RunTimeTicks ? 'EndsAt' : null)),
+        getEndsAtFromPosition: vi.fn((runTimeTicks, positionTicks) => `${(runTimeTicks - (positionTicks || 0)) / 600_000_000}m left`)
+    }
+}));
+
 vi.mock('utils/dom', () => ({
     default: { getScreenWidth: () => 1920 }
 }));
@@ -29,6 +37,7 @@ vi.mock('utils/jellyfin-apiclient/backdropImage', () => ({
 }));
 
 const { default: imageLoader } = await import('components/images/imageLoader');
+const { default: mediaInfo } = await import('components/mediainfo/mediainfo');
 const { getItemBackdropImageUrl } = await import('utils/jellyfin-apiclient/backdropImage');
 const {
     bindDetailHero,
@@ -337,6 +346,62 @@ describe('detailHero', () => {
 
         it('has no target before one is set', () => {
             expect(getHeroPlayTarget(page)).toBeNull();
+        });
+    });
+    describe('ends at, in the Play button', () => {
+        const playButton = () => page.querySelector('.detailHeroPlayButton');
+        const time = () => page.querySelector('.detailHeroPlayEndsTime').textContent;
+        const isShown = () => playButton().classList.contains('detailHeroPlayButton-endsAt');
+
+        it('gives the end time of a movie, counting from the resume point', () => {
+            const movie = makeMovie({ MediaType: 'Video', RunTimeTicks: 120 * TICKS_PER_MINUTE });
+            renderDetailHero(page, movie, apiClient);
+            setHeroPlayTarget(page, movie);
+
+            expect(isShown()).toBe(true);
+            expect(time()).toBe('120m left');
+
+            movie.UserData = { PlaybackPositionTicks: 30 * TICKS_PER_MINUTE };
+            setHeroPlayTarget(page, movie);
+            expect(time()).toBe('90m left');
+        });
+
+        it('stays out of the movie\'s info line', () => {
+            const movie = makeMovie({ MediaType: 'Video' });
+            renderDetailHero(page, movie, apiClient);
+            setHeroPlayTarget(page, movie);
+
+            expect(page.querySelector('.detailHeroMeta').textContent).not.toContain('left');
+        });
+
+        it('is left out when there is no end to give', () => {
+            const movie = makeMovie({ MediaType: 'Video', RunTimeTicks: undefined });
+            renderDetailHero(page, movie, apiClient);
+            setHeroPlayTarget(page, movie);
+
+            expect(isShown()).toBe(false);
+            expect(time()).toBe('');
+        });
+
+        it('is left off a show, whose Play button is about an episode', () => {
+            const show = { Id: 's1', Name: 'Halt and Catch Fire', Type: 'Series', ProductionYear: 2014, ChildCount: 4 };
+            renderDetailHero(page, show, apiClient);
+            setHeroPlayTarget(page, { Id: 'e1', Type: 'Episode', MediaType: 'Video', IndexNumber: 1, RunTimeTicks: 40 * TICKS_PER_MINUTE }, { showEpisodeLabel: true });
+
+            expect(isShown()).toBe(false);
+        });
+
+        it('is worked out afresh when Play is hovered or focused', () => {
+            bindDetailHero(page);
+            const movie = makeMovie({ MediaType: 'Video' });
+            renderDetailHero(page, movie, apiClient);
+            setHeroPlayTarget(page, movie);
+            mediaInfo.getEndsAtFromPosition.mockClear();
+
+            playButton().dispatchEvent(new Event('pointerenter'));
+            playButton().dispatchEvent(new Event('focus'));
+
+            expect(mediaInfo.getEndsAtFromPosition).toHaveBeenCalledTimes(2);
         });
     });
 });
