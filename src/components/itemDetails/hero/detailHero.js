@@ -8,7 +8,7 @@ import datetime from 'scripts/datetime';
 import dom from 'utils/dom';
 import { getItemBackdropImageUrl } from 'utils/jellyfin-apiclient/backdropImage';
 
-import { getEpisodeLabel, getHeroGenres, getResumeInfo, getSeriesYears } from './detailHeroUtils';
+import { getEpisodeLabel, getHeroGenres, getPlayLabel, getResumeInfo, getSeriesYears } from './detailHeroUtils';
 
 import './detailHero.scss';
 
@@ -76,10 +76,9 @@ export function getHeroPlayTarget(page) {
  * @returns {{title: string, label: string, canResume: boolean, percent: number, progressText: string}}
  */
 export function getHeroPlayState(target, showEpisodeLabel) {
+    const { title, label } = getPlayLabel(target, showEpisodeLabel, key => globalize.translate(key));
     const episodeLabel = target && showEpisodeLabel ? getEpisodeLabel(target) : '';
     const resumeInfo = target ? getResumeInfo(target.UserData?.PlaybackPositionTicks, target.RunTimeTicks) : null;
-    const title = globalize.translate(resumeInfo ? 'ButtonResume' : 'Play');
-    const label = episodeLabel ? `${title} ${episodeLabel}` : title;
 
     if (!resumeInfo) {
         return { title, label, canResume: false, percent: 0, progressText: '' };

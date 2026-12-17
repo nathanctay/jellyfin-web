@@ -63,26 +63,18 @@ export function playVersion(item, mediaSourceId, resume) {
 }
 
 /**
- * Plays the item, or, when it has several versions, opens the version menu under the
- * button. Pressing the same button again while the menu is open plays the default version.
+ * Opens the version menu under the button when the item has several versions.
  * @param {Object} item - Needs MediaSources for the version choice.
  * @param {HTMLElement} button
  * @param {import('./versionMenu').default} versionMenu
  * @param {boolean} resume
+ * @param {Object} [menuOptions] - Passed on to the menu's open().
+ * @returns {boolean} Whether there was a choice to offer.
  */
-export function playWithVersionChoice(item, button, versionMenu, resume) {
+export function openVersionChoice(item, button, versionMenu, resume, menuOptions = {}) {
     const versions = getSelectableVersions(item, canSelectMediaSource(item));
-
     if (versions.length < 2) {
-        versionMenu.close();
-        playVersion(item, versions[0]?.Id, resume);
-        return;
-    }
-
-    if (versionMenu.isOpenFor(button)) {
-        versionMenu.close();
-        playVersion(item, versions[0].Id, resume);
-        return;
+        return false;
     }
 
     const options = versions.map(source => describeVersion(source, {
@@ -92,6 +84,32 @@ export function playWithVersionChoice(item, button, versionMenu, resume) {
 
     versionMenu.open(button, options, versionId => playVersion(item, versionId, resume), {
         title: globalize.translate('HeaderSelectVersion'),
-        defaultLabel: globalize.translate('Default')
+        defaultLabel: globalize.translate('Default'),
+        ...menuOptions
     });
+    return true;
+}
+
+/**
+ * Plays the item, or, when it has several versions, opens the version menu under the
+ * button. Pressing the same button again while the menu is open plays the default version.
+ * @param {Object} item - Needs MediaSources for the version choice.
+ * @param {HTMLElement} button
+ * @param {import('./versionMenu').default} versionMenu
+ * @param {boolean} resume
+ * @param {Object} [menuOptions] - Passed on to the menu's open().
+ */
+export function playWithVersionChoice(item, button, versionMenu, resume, menuOptions = {}) {
+    const versions = getSelectableVersions(item, canSelectMediaSource(item));
+
+    if (versions.length >= 2 && versionMenu.isOpenFor(button)) {
+        versionMenu.close();
+        playVersion(item, versions[0].Id, resume);
+        return;
+    }
+
+    if (!openVersionChoice(item, button, versionMenu, resume, menuOptions)) {
+        versionMenu.close();
+        playVersion(item, versions[0]?.Id, resume);
+    }
 }

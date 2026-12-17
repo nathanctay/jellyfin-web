@@ -32,6 +32,7 @@ const { default: itemHelper } = await import('components/itemHelper');
 const {
     canSelectMediaSource,
     getNextUpEpisode,
+    openVersionChoice,
     playVersion,
     playWithVersionChoice
 } = await import('./heroPlayback');
@@ -182,6 +183,14 @@ describe('heroPlayback', () => {
             expect(playCall()).toMatchObject({ mediaSourceId: 'movie-1' });
         });
 
+        it('passes menu options on to the menu', () => {
+            const menu = makeVersionMenu();
+
+            playWithVersionChoice(twoVersions(), document.createElement('button'), menu, true, { floating: true });
+
+            expect(menu.open.mock.calls[0][3]).toMatchObject({ floating: true, title: 'HeaderSelectVersion' });
+        });
+
         it('plays the item itself when versions cannot be chosen', () => {
             const menu = makeVersionMenu();
             const series = { Id: 'series-1', Type: 'Series' };
@@ -189,6 +198,25 @@ describe('heroPlayback', () => {
             playWithVersionChoice(series, document.createElement('button'), menu, true);
 
             expect(playCall()).toEqual({ items: [ series ], mediaSourceId: undefined, startPositionTicks: 0 });
+        });
+    });
+
+    describe('openVersionChoice', () => {
+        it('offers nothing for a single version', () => {
+            const menu = makeVersionMenu();
+
+            expect(openVersionChoice(makeMovie(), document.createElement('button'), menu, true)).toBe(false);
+            expect(menu.open).not.toHaveBeenCalled();
+            expect(playbackManager.play).not.toHaveBeenCalled();
+        });
+
+        it('opens the menu without playing, passing extra options to it', () => {
+            const menu = makeVersionMenu();
+            const movie = makeMovie({ MediaSources: [ { Id: 'movie-1', Name: 'A' }, { Id: 'b', Name: 'B' } ] });
+
+            expect(openVersionChoice(movie, document.createElement('button'), menu, true, { openedByHover: true })).toBe(true);
+            expect(menu.open.mock.calls[0][3]).toEqual({ title: 'HeaderSelectVersion', defaultLabel: 'Default', openedByHover: true });
+            expect(playbackManager.play).not.toHaveBeenCalled();
         });
     });
 });
