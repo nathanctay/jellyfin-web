@@ -9,7 +9,12 @@ const DISMISS_KEYS = new Set(['Escape', 'Backspace', 'BrowserBack', 'GoBack']);
  * the anchor's own click handler (which plays the default version).
  */
 export default class VersionMenu {
-    constructor() {
+    /**
+     * @param {{onOpenChange?: (open: boolean) => void}} [options]
+     *   onOpenChange: told when the menu opens or closes, e.g. to pause a carousel meanwhile.
+     */
+    constructor(options = {}) {
+        this.onOpenChange = options.onOpenChange;
         this.menu = null;
         this.anchor = null;
         this.onDocumentPointerDown = this.onDocumentPointerDown.bind(this);
@@ -60,6 +65,7 @@ export default class VersionMenu {
         document.addEventListener('keydown', this.onDocumentKeyDown, true);
 
         menu.querySelector('.detailVersionMenuItem')?.focus();
+        this.onOpenChange?.(true);
     }
 
     close() {
@@ -74,6 +80,7 @@ export default class VersionMenu {
         this.anchor.setAttribute('aria-expanded', 'false');
         this.menu = null;
         this.anchor = null;
+        this.onOpenChange?.(false);
     }
 
     onDocumentPointerDown(e) {

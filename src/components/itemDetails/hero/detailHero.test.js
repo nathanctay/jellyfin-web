@@ -32,6 +32,9 @@ const { default: imageLoader } = await import('components/images/imageLoader');
 const { getItemBackdropImageUrl } = await import('utils/jellyfin-apiclient/backdropImage');
 const {
     bindDetailHero,
+    getHeroLength,
+    getHeroPlayState,
+    getHeroYear,
     isHeroLayout,
     renderDetailHero,
     getHeroPlayTarget,
@@ -335,5 +338,63 @@ describe('detailHero', () => {
         it('has no target before one is set', () => {
             expect(getHeroPlayTarget(page)).toBeNull();
         });
+    });
+});
+
+describe('getHeroPlayState', () => {
+    const episode = {
+        Type: 'Episode',
+        ParentIndexNumber: 2,
+        IndexNumber: 1,
+        RunTimeTicks: 43 * TICKS_PER_MINUTE,
+        UserData: { PlaybackPositionTicks: 26 * TICKS_PER_MINUTE }
+    };
+
+    it('names the episode and its progress for a show', () => {
+        const state = getHeroPlayState(episode, true);
+
+        expect(state.title).toBe('ButtonResume');
+        expect(state.label).toBe('ButtonResume S2:E1');
+        expect(state.canResume).toBe(true);
+        expect(state.percent).toBeCloseTo((26 / 43) * 100, 5);
+        expect(state.progressText).toMatch(/^S2:E1 · TimeRemainingValue\(/);
+    });
+
+    it('leaves the episode out when not asked to name it', () => {
+        const state = getHeroPlayState(episode, false);
+
+        expect(state.label).toBe('ButtonResume');
+        expect(state.progressText).toMatch(/^TimeRemainingValue\(/);
+    });
+
+    it('says Play with no progress for something not started, or no target at all', () => {
+        const unstarted = { ...episode, UserData: { PlaybackPositionTicks: 0 } };
+
+        expect(getHeroPlayState(unstarted, true)).toEqual({
+            title: 'Play', label: 'Play S2:E1', canResume: false, percent: 0, progressText: ''
+        });
+        expect(getHeroPlayState(null, true)).toEqual({
+            title: 'Play', label: 'Play', canResume: false, percent: 0, progressText: ''
+        });
+    });
+});
+
+describe('getHeroYear and getHeroLength', () => {
+    it('gives a show its year span and season count', () => {
+        const show = { Type: 'Series', ProductionYear: 2014, EndDate: '2017-10-14T00:00:00Z', Status: 'Ended', ChildCount: 4 };
+
+        expect(getHeroYear(show)).toBe('2014–2017');
+        expect(getHeroLength(show)).toBe('4 TypeOptionPluralSeason');
+        expect(getHeroLength({ ...show, ChildCount: 1 })).toBe('1 Season');
+        expect(getHeroLength({ ...show, ChildCount: 0 })).toBe('');
+    });
+
+    it('gives a movie its year and runtime', () => {
+        const movie = { Type: 'Movie', ProductionYear: 2008, RunTimeTicks: 109 * TICKS_PER_MINUTE };
+
+        expect(getHeroYear(movie)).toBe('2008');
+        expect(getHeroLength(movie)).toBe('1h 49m');
+        expect(getHeroYear({ Type: 'Movie' })).toBe('');
+        expect(getHeroLength({ Type: 'Movie' })).toBe('');
     });
 });

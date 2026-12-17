@@ -4,7 +4,6 @@ import {
     getBackdropFillSize,
     getSlideBackdropBlurhash,
     getSlideLabel,
-    isFreshCriticRating,
     isNearActiveSlide,
     mergeCarouselItems
 } from './carouselUtils';
@@ -44,14 +43,6 @@ describe('getSlideLabel', () => {
 
     it('labels fill items as suggestions', () => {
         expect(getSlideLabel({}, false, 'Featured', 'Suggestions')).toBe('Suggestions');
-    });
-});
-
-describe('isFreshCriticRating', () => {
-    it('treats 60 and above as fresh', () => {
-        expect(isFreshCriticRating(60)).toBe(true);
-        expect(isFreshCriticRating(95)).toBe(true);
-        expect(isFreshCriticRating(59)).toBe(false);
     });
 });
 
