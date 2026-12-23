@@ -30,21 +30,6 @@ export function getNextUpEpisode(apiClient, seriesId) {
     }).then(result => result.Items?.[0] ?? null);
 }
 
-/**
- * The default version's own item, with its runtime and progress, when that is not the item
- * itself: Play picks the default version, so its button should describe that one. Resolves to
- * null when the item is its own default, or there is no choice of version.
- */
-export function getDefaultVersionItem(item) {
-    const defaultId = getSelectableVersions(item, canSelectMediaSource(item))[0]?.Id;
-    if (!defaultId || defaultId === item.Id) {
-        return Promise.resolve(null);
-    }
-
-    const apiClient = ServerConnections.getApiClient(item.ServerId);
-    return apiClient.getItem(apiClient.getCurrentUserId(), defaultId);
-}
-
 function getStartPosition(item, resume) {
     return resume ? (item.UserData?.PlaybackPositionTicks || 0) : 0;
 }

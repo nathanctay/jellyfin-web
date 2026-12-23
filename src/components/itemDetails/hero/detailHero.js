@@ -65,15 +65,12 @@ export function renderDetailHero(page, item, apiClient, options = {}) {
  * Sets what the Play button plays and renders its label, restart button, progress and end time.
  * @param {HTMLElement} page
  * @param {Object|null} target - Item to play; null leaves Play on the page item without progress.
- * @param {{showEpisodeLabel?: boolean, displayTarget?: Object}} [options]
+ * @param {{showEpisodeLabel?: boolean}} [options]
  *   showEpisodeLabel: name the episode in the label ("Resume S2:E3").
- *   displayTarget: what the label, progress and end time describe, when not the target itself,
- *   e.g. the target with its default version's runtime and progress.
  */
 export function setHeroPlayTarget(page, target, options = {}) {
     playStates.set(page, {
         target,
-        displayTarget: options.displayTarget ?? target,
         showEpisodeLabel: !!options.showEpisodeLabel
     });
     renderHeroPlayState(page);
@@ -110,8 +107,8 @@ export function getHeroPlayState(target, showEpisodeLabel) {
 
 /** Re-renders the play state, e.g. after the target's user data changed. */
 export function renderHeroPlayState(page) {
-    const { displayTarget, showEpisodeLabel } = playStates.get(page) ?? { displayTarget: null, showEpisodeLabel: false };
-    const state = getHeroPlayState(displayTarget, showEpisodeLabel);
+    const { target, showEpisodeLabel } = playStates.get(page) ?? { target: null, showEpisodeLabel: false };
+    const state = getHeroPlayState(target, showEpisodeLabel);
 
     const playButton = page.querySelector('.detailHeroPlayButton');
     playButton.title = state.title;
@@ -138,8 +135,8 @@ export function renderHeroPlayState(page) {
  * @returns {boolean} Whether there is an end time.
  */
 function renderHeroEndsAt(page) {
-    const { displayTarget, showEpisodeLabel } = playStates.get(page) ?? { displayTarget: null, showEpisodeLabel: false };
-    const time = displayTarget && !showEpisodeLabel ? getEndsAtTime(displayTarget) : null;
+    const { target, showEpisodeLabel } = playStates.get(page) ?? { target: null, showEpisodeLabel: false };
+    const time = target && !showEpisodeLabel ? getEndsAtTime(target) : null;
 
     const playButton = page.querySelector('.detailHeroPlayButton');
     playButton.querySelector('.detailHeroPlayEndsTime').textContent = time ?? '';

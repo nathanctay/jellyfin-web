@@ -391,18 +391,6 @@ describe('detailHero', () => {
             expect(isShown()).toBe(false);
         });
 
-        it('describes the display target, while Play keeps the target', () => {
-            const theatrical = makeMovie({ MediaType: 'Video', RunTimeTicks: 109 * TICKS_PER_MINUTE });
-            const unratedView = { ...theatrical, RunTimeTicks: 130 * TICKS_PER_MINUTE, UserData: { PlaybackPositionTicks: 34 * TICKS_PER_MINUTE } };
-            renderDetailHero(page, theatrical, apiClient);
-            setHeroPlayTarget(page, theatrical, { displayTarget: unratedView });
-
-            expect(getHeroPlayTarget(page)).toBe(theatrical);
-            expect(time()).toBe('96m left');
-            expect(page.querySelector('.detailHeroPlayLabel').textContent).toBe('ButtonResume');
-            expect(page.querySelector('.detailHeroProgress').classList.contains('hide')).toBe(false);
-        });
-
         it('also goes on the progress line, which small screens show instead', () => {
             const progress = () => page.querySelector('.detailHeroProgress');
             const lineEndsAt = () => page.querySelector('.detailHeroProgressEndsAt').textContent;

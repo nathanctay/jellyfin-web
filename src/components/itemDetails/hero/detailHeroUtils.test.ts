@@ -74,6 +74,17 @@ describe('getSelectableVersions', () => {
         expect(getSelectableVersions(item, true).map(s => s.Id)).toEqual(['theatrical', 'extended']);
     });
 
+    it('puts the item\'s own version first, as the default, keeping the server\'s order for the rest', () => {
+        const unrated: MediaSourceInfo = { Id: 'unrated', Name: 'Unrated' };
+        const item = { Id: 'theatrical', MediaSources: [unrated, extended, theatrical] };
+        expect(getSelectableVersions(item, true).map(s => s.Id)).toEqual(['theatrical', 'unrated', 'extended']);
+    });
+
+    it('keeps the server\'s order when none of the versions is the item\'s own', () => {
+        const item = { Id: 'other', MediaSources: [extended, theatrical] };
+        expect(getSelectableVersions(item, true).map(s => s.Id)).toEqual(['extended', 'theatrical']);
+    });
+
     it('offers no choice for a single version', () => {
         expect(getSelectableVersions({ MediaSources: [theatrical] }, true)).toEqual([]);
     });

@@ -114,7 +114,8 @@ export function getResumeInfo(
 /**
  * The versions a user should be asked to pick between. Empty unless the client can
  * target a specific media source and there is an actual choice to make.
- * The first entry is the default version, matching the classic version select.
+ * The first entry is the default version: the item's own, then the rest in the server's order.
+ * The server's order alone is no default to rely on: it can change between visits.
  */
 export function getSelectableVersions(item: BaseItemDto, canSelectMediaSource: boolean): MediaSourceInfo[] {
     if (!canSelectMediaSource) {
@@ -122,7 +123,12 @@ export function getSelectableVersions(item: BaseItemDto, canSelectMediaSource: b
     }
 
     const sources = (item.MediaSources ?? []).filter(source => source.Id);
-    return sources.length > 1 ? sources : [];
+    if (sources.length < 2) {
+        return [];
+    }
+
+    const own = sources.filter(source => source.Id === item.Id);
+    return [...own, ...sources.filter(source => source.Id !== item.Id)];
 }
 
 export function describeVersion(source: MediaSourceInfo, formatters: VersionFormatters): VersionOption {
