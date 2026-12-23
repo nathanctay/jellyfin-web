@@ -31,7 +31,6 @@ const { playbackManager } = await import('components/playback/playbackmanager');
 const { default: itemHelper } = await import('components/itemHelper');
 const {
     canSelectMediaSource,
-    getDefaultVersionItem,
     getNextUpEpisode,
     openVersionChoice,
     playVersion,
@@ -111,37 +110,6 @@ describe('heroPlayback', () => {
         });
     });
 
-    describe('getDefaultVersionItem', () => {
-        const unratedFirst = () => makeMovie({
-            MediaSources: [ { Id: 'unrated', Name: 'Unrated' }, { Id: 'movie-1', Name: 'Theatrical' } ]
-        });
-
-        it('fetches the default version when it is another item, as Play would play it', async () => {
-            const unrated = { Id: 'unrated', RunTimeTicks: 130 * TICKS_PER_MINUTE, UserData: { PlaybackPositionTicks: 34 * TICKS_PER_MINUTE } };
-            getItem.mockResolvedValue(unrated);
-
-            await expect(getDefaultVersionItem(unratedFirst())).resolves.toBe(unrated);
-            expect(getItem).toHaveBeenCalledWith('user-1', 'unrated');
-        });
-
-        it('is null when the item is its own default version', async () => {
-            const movie = makeMovie({
-                MediaSources: [ { Id: 'movie-1', Name: 'Theatrical' }, { Id: 'unrated', Name: 'Unrated' } ]
-            });
-
-            await expect(getDefaultVersionItem(movie)).resolves.toBeNull();
-            expect(getItem).not.toHaveBeenCalled();
-        });
-
-        it('is null with a single version, or when versions cannot be chosen', async () => {
-            await expect(getDefaultVersionItem(makeMovie())).resolves.toBeNull();
-
-            itemHelper.supportsMediaSourceSelection.mockReturnValueOnce(false);
-            await expect(getDefaultVersionItem(unratedFirst()), 'Play then plays the item itself').resolves.toBeNull();
-            expect(getItem).not.toHaveBeenCalled();
-        });
-    });
-
     describe('playVersion', () => {
         it('resumes the item from its saved position, or starts over when not resuming', async () => {
             const movie = makeMovie();
@@ -201,6 +169,22 @@ describe('heroPlayback', () => {
 
             await onSelect('unrated');
             expect(playCall()).toMatchObject({ mediaSourceId: 'unrated', startPositionTicks: 0 });
+        });
+
+        it('defaults to the item\'s own version even when the server lists another first', () => {
+            const menu = makeVersionMenu();
+            const button = document.createElement('button');
+            const movie = makeMovie({
+                MediaSources: [ { Id: 'unrated', Name: 'Unrated' }, { Id: 'movie-1', Name: 'Sex Drive (2008)' } ]
+            });
+
+            playWithVersionChoice(movie, button, menu, true);
+            expect(menu.open.mock.calls[0][1].map((option) => option.id), 'own version listed first, as Default').toEqual([ 'movie-1', 'unrated' ]);
+
+            playWithVersionChoice(movie, button, menu, true);
+            // The item's own progress is the one the page shows, so no lookup is needed.
+            expect(getItem).not.toHaveBeenCalled();
+            expect(playCall()).toEqual({ items: [ movie ], mediaSourceId: 'movie-1', startPositionTicks: 30 * TICKS_PER_MINUTE });
         });
 
         it('plays the default version when the same button is pressed again', () => {
