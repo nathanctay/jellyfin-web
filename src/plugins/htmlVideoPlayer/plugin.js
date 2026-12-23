@@ -44,10 +44,10 @@ import { setBackdropTransparency, TRANSPARENCY_LEVEL } from '../../components/ba
 import Events from '../../utils/events.ts';
 import { includesAny } from '../../utils/container.ts';
 import { isHls } from '../../utils/mediaSource.ts';
+import { getBitmapSubtitleUrl, VOBSUB_SUBTITLE_CODECS } from '../../utils/bitmapSubtitle.ts';
 
 const NATIVE_UNSUPPORTED_SUBTITLE_CODECS = ['ssa', 'ass', 'pgssub', 'dvdsub', 'vobsub'];
 const ASS_SUBTITLE_CODECS = ['ssa', 'ass'];
-const VOBSUB_SUBTITLE_CODECS = ['dvdsub', 'vobsub'];
 const BITMAP_SUBTITLE_ASPECT_MODES = ['stretch', 'contain', 'cover'];
 
 /**
@@ -181,7 +181,7 @@ function getTextTrackUrl(track, item, format) {
 }
 
 function getSubtitleFileNameHint(track) {
-    const candidates = [track?.Path, track?.DeliveryUrl];
+    const candidates = [track?.Path];
     for (const candidate of candidates) {
         if (!candidate) {
             continue;
@@ -450,7 +450,7 @@ export class HtmlVideoPlayer {
 
         return {
             video: videoElement,
-            subUrl: getTextTrackUrl(track, item),
+            subUrl: getBitmapSubtitleUrl(getTextTrackUrl(track, item), track),
             timeOffset: getSubtitleTimeOffset(this._currentPlayOptions, this.#currentTrackOffset),
             streamingLoad: true,
             rangeRequests: true,
@@ -507,7 +507,7 @@ export class HtmlVideoPlayer {
 
         if (options.resetSubtitleOffset !== false) this.resetSubtitleOffset();
 
-        if (appSettings.get('subtitlerenderpgs') === 'true') {
+        if (appSettings.renderBitmapSubtitles()) {
             void import('libbitsub')
                 .then(({ warmup }) => warmup())
                 .catch((error) => console.warn('[libbitsub] worker prewarm failed; renderer fallback will be used', error));

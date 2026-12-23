@@ -170,6 +170,20 @@ class AppSettings {
     }
 
     /**
+     * Get or set whether the client draws PGS and VobSub subtitles itself instead of having
+     * the server burn them in. On unless turned off: burning in forces a transcode.
+     * @param {boolean|undefined} val - Flag to enable client rendering or undefined.
+     * @return {boolean} Client rendering state.
+     */
+    renderBitmapSubtitles(val) {
+        if (val !== undefined) {
+            return this.set('subtitlerenderpgs', val.toString());
+        }
+
+        return toBoolean(this.get('subtitlerenderpgs'), true);
+    }
+
+    /**
      * Get or set 'Enable DTS' state.
      * @param {boolean|undefined} val - Flag to enable 'Enable DTS' or undefined.
      * @return {boolean} 'Enable DTS' state.
