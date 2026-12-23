@@ -36,8 +36,8 @@ importers:
         specifier: 4.2.4
         version: 4.2.4
       '@jellyfin/sdk':
-        specifier: 1.0.0
-        version: 1.0.0(axios@1.18.1)
+        specifier: 1.0.2
+        version: 1.0.2(axios@1.18.1)
       '@jellyfin/ux-web':
         specifier: 1.0.0
         version: 1.0.0
@@ -1666,8 +1666,8 @@ packages:
   '@jellyfin/libass-wasm@4.2.4':
     resolution: {integrity: sha512-xgOxp0Lmg7djdRpC+RRFaN28QeoMr46tOgL9/xbXqM46RjjVruFC3iK7K8AuGNUZ11Ysil23p0kACQw06GuaRw==}
 
-  '@jellyfin/sdk@1.0.0':
-    resolution: {integrity: sha512-bu7EbMxEz+mH2N/v8Oj/dDCQQvTmEVTZBzKhYgwpKrL9l63LMZvjY2gvnU4imMi9389kzh0LQD75MzMtcoDJtA==}
+  '@jellyfin/sdk@1.0.2':
+    resolution: {integrity: sha512-aO++9TsHIhtHFuK3c+kewt/7iFJKGgZ1080Vp1VwSFZsRvKDdr/UhQo4g7ZIKrZMCYWzvcD+2vKuC2ZZkcb+Wg==}
     peerDependencies:
       axios: ^1.12.0
 
@@ -9166,7 +9166,7 @@ snapshots:
 
   '@jellyfin/libass-wasm@4.2.4': {}
 
-  '@jellyfin/sdk@1.0.0(axios@1.18.1)':
+  '@jellyfin/sdk@1.0.2(axios@1.18.1)':
     dependencies:
       axios: 1.18.1
 
@@ -13742,7 +13742,7 @@ snapshots:
     dependencies:
       htmlparser2: 3.10.1
       postcss: 7.0.39
-      postcss-syntax: 0.36.2(postcss-html@0.36.0)(postcss-jsx@0.36.4(postcss-syntax@0.36.2(postcss-scss@4.0.9(postcss@8.5.23))(postcss@8.5.23))(postcss@7.0.39))(postcss-less@3.1.4)(postcss-markdown@0.36.0)(postcss-scss@2.1.1)(postcss@7.0.39)
+      postcss-syntax: 0.36.2(postcss-html@0.36.0(postcss-syntax@0.36.2(postcss-scss@4.0.9(postcss@8.5.23))(postcss@8.5.23))(postcss@7.0.39))(postcss-jsx@0.36.4(postcss-syntax@0.36.2(postcss-scss@4.0.9(postcss@8.5.23))(postcss@8.5.23))(postcss@7.0.39))(postcss-less@3.1.4)(postcss-markdown@0.36.0(postcss-syntax@0.36.2(postcss-scss@4.0.9(postcss@8.5.23))(postcss@8.5.23))(postcss@7.0.39))(postcss-scss@2.1.1)(postcss@7.0.39)
 
   postcss-image-set-function@7.0.0(postcss@8.5.23):
     dependencies:
@@ -13754,7 +13754,7 @@ snapshots:
     dependencies:
       '@babel/core': 7.29.7
       postcss: 7.0.39
-      postcss-syntax: 0.36.2(postcss-html@0.36.0)(postcss-jsx@0.36.4(postcss-syntax@0.36.2(postcss-scss@4.0.9(postcss@8.5.23))(postcss@8.5.23))(postcss@7.0.39))(postcss-less@3.1.4)(postcss-markdown@0.36.0)(postcss-scss@2.1.1)(postcss@7.0.39)
+      postcss-syntax: 0.36.2(postcss-html@0.36.0(postcss-syntax@0.36.2(postcss-scss@4.0.9(postcss@8.5.23))(postcss@8.5.23))(postcss@7.0.39))(postcss-jsx@0.36.4(postcss-syntax@0.36.2(postcss-scss@4.0.9(postcss@8.5.23))(postcss@8.5.23))(postcss@7.0.39))(postcss-less@3.1.4)(postcss-markdown@0.36.0(postcss-syntax@0.36.2(postcss-scss@4.0.9(postcss@8.5.23))(postcss@8.5.23))(postcss@7.0.39))(postcss-scss@2.1.1)(postcss@7.0.39)
     transitivePeerDependencies:
       - supports-color
 
@@ -13790,7 +13790,7 @@ snapshots:
   postcss-markdown@0.36.0(postcss-syntax@0.36.2(postcss-scss@4.0.9(postcss@8.5.23))(postcss@8.5.23))(postcss@7.0.39):
     dependencies:
       postcss: 7.0.39
-      postcss-syntax: 0.36.2(postcss-html@0.36.0)(postcss-jsx@0.36.4(postcss-syntax@0.36.2(postcss-scss@4.0.9(postcss@8.5.23))(postcss@8.5.23))(postcss@7.0.39))(postcss-less@3.1.4)(postcss-markdown@0.36.0)(postcss-scss@2.1.1)(postcss@7.0.39)
+      postcss-syntax: 0.36.2(postcss-html@0.36.0(postcss-syntax@0.36.2(postcss-scss@4.0.9(postcss@8.5.23))(postcss@8.5.23))(postcss@7.0.39))(postcss-jsx@0.36.4(postcss-syntax@0.36.2(postcss-scss@4.0.9(postcss@8.5.23))(postcss@8.5.23))(postcss@7.0.39))(postcss-less@3.1.4)(postcss-markdown@0.36.0(postcss-syntax@0.36.2(postcss-scss@4.0.9(postcss@8.5.23))(postcss@8.5.23))(postcss@7.0.39))(postcss-scss@2.1.1)(postcss@7.0.39)
       remark: 10.0.1
       unist-util-find-all-after: 1.0.5
 
@@ -14093,7 +14093,7 @@ snapshots:
       postcss-value-parser: 4.2.0
       svgo: 4.1.0
 
-  postcss-syntax@0.36.2(postcss-html@0.36.0)(postcss-jsx@0.36.4(postcss-syntax@0.36.2(postcss-scss@4.0.9(postcss@8.5.23))(postcss@8.5.23))(postcss@7.0.39))(postcss-less@3.1.4)(postcss-markdown@0.36.0)(postcss-scss@2.1.1)(postcss@7.0.39):
+  postcss-syntax@0.36.2(postcss-html@0.36.0(postcss-syntax@0.36.2(postcss-scss@4.0.9(postcss@8.5.23))(postcss@8.5.23))(postcss@7.0.39))(postcss-jsx@0.36.4(postcss-syntax@0.36.2(postcss-scss@4.0.9(postcss@8.5.23))(postcss@8.5.23))(postcss@7.0.39))(postcss-less@3.1.4)(postcss-markdown@0.36.0(postcss-syntax@0.36.2(postcss-scss@4.0.9(postcss@8.5.23))(postcss@8.5.23))(postcss@7.0.39))(postcss-scss@2.1.1)(postcss@7.0.39):
     dependencies:
       postcss: 7.0.39
     optionalDependencies:
@@ -15204,7 +15204,7 @@ snapshots:
       postcss-sass: 0.3.5
       postcss-scss: 2.1.1
       postcss-selector-parser: 3.1.2
-      postcss-syntax: 0.36.2(postcss-html@0.36.0)(postcss-jsx@0.36.4(postcss-syntax@0.36.2(postcss-scss@4.0.9(postcss@8.5.23))(postcss@8.5.23))(postcss@7.0.39))(postcss-less@3.1.4)(postcss-markdown@0.36.0)(postcss-scss@2.1.1)(postcss@7.0.39)
+      postcss-syntax: 0.36.2(postcss-html@0.36.0(postcss-syntax@0.36.2(postcss-scss@4.0.9(postcss@8.5.23))(postcss@8.5.23))(postcss@7.0.39))(postcss-jsx@0.36.4(postcss-syntax@0.36.2(postcss-scss@4.0.9(postcss@8.5.23))(postcss@8.5.23))(postcss@7.0.39))(postcss-less@3.1.4)(postcss-markdown@0.36.0(postcss-syntax@0.36.2(postcss-scss@4.0.9(postcss@8.5.23))(postcss@8.5.23))(postcss@7.0.39))(postcss-scss@2.1.1)(postcss@7.0.39)
       postcss-value-parser: 3.3.1
       resolve-from: 4.0.0
       signal-exit: 3.0.7
